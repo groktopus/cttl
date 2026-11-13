@@ -31,3 +31,7 @@ Review module boundaries and dependencies later; capture must not require a tran
 ## Implementation evidence
 
 None. Documentation only; no implementation or test result is implied.
+
+## Dated context update, 2026-11-13 UTC
+
+The owner subsequently selected Zglo as first-party destination while requiring portability to other consumers. See [ADR 009](009-prioritize-zglo-with-an-open-boundary.md) for the new integration proposal. This preserves the original rationale and does not accept or implement the proposed capture/processing mechanism.

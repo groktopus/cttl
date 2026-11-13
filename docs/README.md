@@ -1,6 +1,6 @@
 # Architecture guide
 
-This documentation establishes CTTL's capture-focused design conversation before implementation. The product requirements below come from Magnus's November 11, 2026 direction. Technical decomposition and untested mechanisms remain **proposals** until explicitly approved and merged.
+This documentation establishes CTTL's capture-focused design conversation before implementation. The product requirements below come from Magnus's November 11–12, 2026 direction (America/New_York). Technical decomposition and untested mechanisms remain **proposals** until explicitly approved and merged.
 
 ## Read in this order
 
@@ -8,13 +8,15 @@ This documentation establishes CTTL's capture-focused design conversation before
 2. [C4](architecture/c4.md): context, container, and component views of the proposed system.
 3. [ADR index and lifecycle](adr/README.md): why decisions are proposed, their alternatives, approval, and evidence.
 4. [Capture contract](architecture/capture-contract.md): candidate interface and provenance rules, not an implemented schema.
-5. [Validation and open decisions](architecture/validation.md): evidence required before implementation and release claims.
+5. [Capability catalogue](architecture/capabilities.md): documented browser mechanisms, adapter-specific evidence, limits and incorporation plan.
+6. [Integration boundary](architecture/integration-boundary.md): Zglo first-party mapping and vendor-neutral handoff.
+7. [Validation and open decisions](architecture/validation.md): evidence required before implementation and release claims.
 
 ## Documentation responsibilities
 
 arc42 is the living architectural narrative. C4 shows structure and boundaries; diagrams are not deployment promises. ADRs preserve decision history. The capture contract and validation plan supplement those three, avoiding a second competing architecture.
 
-Maintainer approval must identify the relevant documentation revision or PR. Merge alone is not approval. Update proposed ADRs to accepted only with attributable approval evidence; implementation evidence stays separate. No technical proposal in this bootstrap is represented as tested or implemented.
+Maintainer approval must identify the relevant documentation revision or PR. Merge alone is not approval. Update proposed ADRs to accepted only with attributable approval evidence; implementation evidence stays separate. No technical proposal is represented as tested or implemented. The owner-selected TypeScript language choice is recorded separately in ADR 008; it does not approve the remaining architecture or select a downstream language.
 
 ## References
 
