@@ -1,6 +1,6 @@
 # Architecture decision records
 
-All bootstrap records are **proposed**, even where they restate owner requirements. Requirements are not evidence that a technical mechanism has been approved or works.
+Bootstrap records 001–005 and technical proposals 006–007 and 009 remain **proposed**. ADR 008 records the owner’s explicit extension-language selection only; it does not accept the other proposals or authorize implementation. Requirements are not evidence that a technical mechanism works.
 
 | Record | Decision | Status |
 | --- | --- | --- |
@@ -9,6 +9,10 @@ All bootstrap records are **proposed**, even where they restate owner requiremen
 | [003](003-compose-platform-and-tab-adapters.md) | Compose platform and tab adapters | Proposed |
 | [004](004-fail-closed-for-local-microphone.md) | Fail closed for local microphone privacy | Proposed |
 | [005](005-journal-audio-and-context-locally.md) | Journal audio and context locally | Proposed |
+| [006](006-preserve-parallel-meeting-evidence.md) | Preserve parallel meeting evidence | Proposed |
+| [007](007-separate-detection-from-capture-authorization.md) | Separate detection from capture authorization | Proposed |
+| [008](008-use-typescript-for-the-extension.md) | Use TypeScript for the extension | Accepted: language selection only |
+| [009](009-prioritize-zglo-with-an-open-boundary.md) | Prioritize Zglo with an open boundary | Proposed integration design |
 
 ## Lifecycle and approval
 
