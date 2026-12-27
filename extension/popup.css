@@ -32,6 +32,12 @@ p { margin: .45rem 0; overflow-wrap: anywhere; }
 #feedback { padding: .55rem; background: var(--subtle); border-radius: .4rem; margin: 0 0 .75rem; }
 #recentTitle { font-weight: 650; margin: 0; }
 .secondary-action { display: block; width: 100%; margin-top: .45rem; border-color: transparent; color: var(--accent); }
+#mode { display: flex; gap: .35rem; border: 0; padding: 0; margin: .65rem 0 .45rem; flex-wrap: wrap; }
+#mode label { position: relative; flex: 1 1 auto; cursor: pointer; }
+#mode input { position: absolute; opacity: 0; }
+#mode span { display: block; padding: .32rem .55rem; text-align: center; border: 1px solid var(--border); border-radius: .4rem; }
+#mode input:checked + span { color: var(--accent); background: var(--subtle); border-color: var(--accent); font-weight: 650; }
+#mode input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 #captionsOption { display: flex; align-items: baseline; gap: .35rem; margin-top: .65rem; }
 input[type="search"] { display: block; width: 100%; padding: .45rem .5rem; border-radius: .4rem; border: 1px solid var(--border); background: var(--surface); }
 ul { list-style: none; padding: 0; margin: .55rem 0 0; max-block-size: 18rem; overflow: auto; }

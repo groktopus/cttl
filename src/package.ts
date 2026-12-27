@@ -51,33 +51,82 @@ export async function zip(files: { name: string; blob: Blob }[]): Promise<Blob> 
   return new Blob([...local, ...directory, end.buffer], { type: "application/zip" });
 }
 
-export function sidecar(session: Session, chunks: Chunk[], evidence: Evidence[]): string {
-  const quote = (value: string | undefined) => JSON.stringify(value ?? null);
+export interface ExportTrack {
+  kind: "audio" | "video";
+  codec: string | null;
+  firstPtsMs: number | null;
+  lastPacketEndMs: number | null;
+  channels?: number;
+  sampleRate?: number;
+  width?: number;
+  height?: number;
+  fps?: number | null;
+}
+
+export interface ExportMedia {
+  name: "audio.mp3" | "video.mp4";
+  blob: Blob;
+  sha256: string;
+  tracks: ExportTrack[];
+}
+
+export function sidecar(session: Session, chunks: Chunk[], evidence: Evidence[], media: ExportMedia): string {
+  const quote = (value: string | undefined | null) => JSON.stringify(value ?? null);
+  const iso = (value: number | undefined) => quote(value === undefined ? null : new Date(value).toISOString());
+  const mode = session.mode ?? "audio";
+  const firstPacket = Math.min(...media.tracks.map((track) => track.firstPtsMs ?? Infinity));
+  const lastPacket = Math.max(...media.tracks.map((track) => track.lastPacketEndMs ?? -Infinity));
+  const duration = Number.isFinite(firstPacket) && Number.isFinite(lastPacket) ? lastPacket - firstPacket : "null";
   const lines = [
-    "schema_version: 1",
+    "schema_version: 2",
     `session_id: ${quote(session.id)}`,
     `title: ${quote(session.title)}`,
-    `started_at: ${quote(new Date(session.startedAt).toISOString())}`,
-    `ended_at: ${quote(session.endedAt ? new Date(session.endedAt).toISOString() : undefined)}`,
-    `recovered_at: ${quote(session.recoveredAt ? new Date(session.recoveredAt).toISOString() : undefined)}`,
+    `started_at: ${iso(session.startedAt)}`,
+    `ended_at: ${iso(session.endedAt)}`,
+    `recovered_at: ${iso(session.recoveredAt)}`,
     `state: ${session.state}`,
     `terminal_reason: ${quote(session.reason)}`,
-    "audio:",
-    "  file: audio.webm",
-    `  mime_type: ${quote(session.mime)}`,
-    "  source: mixed_tab_audio",
+    `mode: ${mode}`,
+    "timeline:",
+    `  capture_clock_origin_utc: ${iso(session.captureOriginUtcMs)}`,
+    "  observation_clock: capture_elapsed_monotonic",
+    "  media_clock: exported_container_presentation_timestamps",
+    "  media_to_capture_offset_ms: null",
+    "media:",
+    `  file: ${media.name}`,
+    `  mime_type: ${media.blob.type}`,
+    `  bytes: ${media.blob.size}`,
+    `  sha256: ${media.sha256}`,
+    `  duration_ms: ${duration}`,
     "  direct_microphone: false",
+    "  tracks:",
+  ];
+  for (const track of media.tracks) {
+    lines.push(
+      `    - type: ${track.kind}`, `      codec: ${quote(track.codec)}`,
+      `      source: ${track.kind === "video" ? "rendered_tab_video" : "mixed_tab_audio"}`,
+      `      first_pts_ms: ${track.firstPtsMs}`, `      last_packet_end_ms: ${track.lastPacketEndMs}`,
+    );
+    if (track.kind === "audio") lines.push(`      channels: ${track.channels}`, `      sample_rate_hz: ${track.sampleRate}`);
+    else lines.push(`      width: ${track.width}`, `      height: ${track.height}`, `      observed_prefix_fps: ${track.fps}`);
+  }
+  lines.push(
+    "source_journal:",
+    `  mime_type: ${quote(session.mime)}`,
     "  timing_basis: recorder_delivery_monotonic_estimate",
     `  approximate_committed_end_ms: ${session.mediaEndMs}`,
     "  chunks:",
-  ];
+  );
   for (const chunk of chunks) {
     lines.push(
       `    - sequence: ${chunk.sequence}`, `      bytes: ${chunk.audio.size}`,
       `      sha256: ${quote(chunk.sha256)}`, `      observed_end_ms: ${chunk.endMs}`,
     );
   }
-  lines.push("coverage:", `  captions: ${session.captions}`, `  interrupted: ${session.state === "interrupted"}`);
+  lines.push(
+    "coverage:", "  tab_audio: captured", `  tab_video: ${mode === "video" ? "captured" : "disabled"}`,
+    `  captions: ${session.captions}`, `  interrupted: ${session.state === "interrupted"}`,
+  );
   if (session.state === "interrupted") {
     lines.push("  last_known_gap:", `    from_approximate_ms: ${session.mediaEndMs}`, "    until_ms: null", `    reason: ${quote(session.reason)}`);
   }
@@ -98,9 +147,9 @@ export function sidecar(session: Session, chunks: Chunk[], evidence: Evidence[])
   return lines.join("\n") + "\n";
 }
 
-export function meetingZip(session: Session, chunks: Chunk[], evidence: Evidence[]): Promise<Blob> {
+export function meetingZip(session: Session, chunks: Chunk[], evidence: Evidence[], media: ExportMedia): Promise<Blob> {
   return zip([
-    { name: "audio.webm", blob: new Blob(chunks.map((chunk) => chunk.audio), { type: "audio/webm" }) },
-    { name: "meeting.yaml", blob: new Blob([sidecar(session, chunks, evidence)], { type: "application/yaml" }) },
+    { name: media.name, blob: media.blob },
+    { name: "meeting.yaml", blob: new Blob([sidecar(session, chunks, evidence, media)], { type: "application/yaml" }) },
   ]);
 }

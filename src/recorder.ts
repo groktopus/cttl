@@ -1,6 +1,6 @@
-import { begin, commitChunk, finish, putEvidence, readBundle } from "./journal.js";
+import { begin, commitChunk, finish, putEvidence, readBundle, sessions } from "./journal.js";
 import { meetingZip } from "./package.js";
-import { CHUNK_MS, MAX_DURATION_MS, type CaptureStatus, type Session } from "./model.js";
+import { CHUNK_MS, MAX_DURATION_MS, MAX_VIDEO_BYTES, MAX_VIDEO_DURATION_MS, isRecordingMode, type CaptureStatus, type RecordingMode, type Session } from "./model.js";
 
 interface Recording {
   session: Session;
@@ -17,6 +17,7 @@ interface Recording {
   timer: number;
   reason?: string;
   failed?: boolean;
+  discardTail?: boolean;
 }
 
 let active: Recording | undefined;
@@ -34,10 +35,11 @@ function notify(): void {
   void chrome.runtime.sendMessage({ target: "worker", kind: "changed" }).catch(() => undefined);
 }
 
-function stop(reason?: string): Promise<void> {
+function stop(reason?: string, discardTail = false): Promise<void> {
   const recording = active;
   if (!recording) return Promise.resolve();
   recording.reason ??= reason;
+  recording.discardTail ||= discardTail;
   phase = "saving";
   notify();
   if (recording.recorder.state !== "inactive") recording.recorder.stop();
@@ -61,23 +63,54 @@ async function finalize(recording: Recording): Promise<void> {
   }
 }
 
-async function start(message: { streamId: string; tabId: number; title: string; captions: boolean }): Promise<Session> {
+const videoMime = [
+  "video/mp4;codecs=avc1.42001f,mp4a.40.2",
+  "video/mp4;codecs=avc1,mp4a.40.2",
+];
+
+async function checkVideoStorage(): Promise<void> {
+  const reserve = 64 * 1024 * 1024;
+  const used = (await sessions()).reduce((sum, row) => sum + (row.mode === "video" ? row.bytes : 0), 0);
+  const { quota, usage } = await navigator.storage.estimate();
+  if (MAX_VIDEO_BYTES - used < reserve || (quota !== undefined && usage !== undefined && quota - usage < reserve)) {
+    throw new Error("There isn’t enough room for tab video. Download and delete an older recording, or choose Audio only.");
+  }
+}
+
+async function start(message: { streamId: string; tabId: number; title: string; captions: boolean; mode: RecordingMode }): Promise<Session> {
   if (phase !== "idle") throw new Error("A recording is already in progress.");
+  if (!isRecordingMode(message.mode)) throw new Error("Choose a recording mode before starting.");
+  const video = message.mode === "video";
+  const mimeType = video ? videoMime.find((type) => MediaRecorder.isTypeSupported(type)) : "audio/webm;codecs=opus";
+  if (!mimeType) throw new Error("This Chrome installation can’t record H.264/AAC video. Choose Audio only.");
   phase = "starting";
   let stream: MediaStream | undefined;
   let playback: AudioContext | undefined;
   let session: Session | undefined;
   try {
-    const constraint = { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: message.streamId } };
-    stream = await navigator.mediaDevices.getUserMedia({ audio: constraint as MediaTrackConstraints, video: false });
-    if (!stream.getAudioTracks().some((track) => track.readyState === "live")) throw new Error("This tab has no available audio stream.");
+    const source = { chromeMediaSource: "tab", chromeMediaSourceId: message.streamId };
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { mandatory: source } as MediaTrackConstraints,
+      video: video
+        ? { mandatory: { ...source, maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 } } as MediaTrackConstraints
+        : false,
+    });
+    const hasTracks = () => stream?.getAudioTracks().some((track) => track.readyState === "live")
+      && (!video || stream.getVideoTracks().some((track) => track.readyState === "live"));
+    if (!hasTracks() || (!video && stream.getVideoTracks().length)) throw new Error("Chrome didn’t provide the requested tab tracks.");
+    if (video) await checkVideoStorage();
     playback = new AudioContext();
     playback.createMediaStreamSource(stream).connect(playback.destination);
     await playback.resume();
-    const recorder = new MediaRecorder(stream, { mimeType: "audio/webm;codecs=opus", audioBitsPerSecond: 64_000 });
+    const options: MediaRecorderOptions & { videoKeyFrameIntervalDuration?: number } = { mimeType, audioBitsPerSecond: 64_000 };
+    if (video) {
+      options.videoBitsPerSecond = 1_200_000;
+      options.videoKeyFrameIntervalDuration = CHUNK_MS;
+    }
+    const recorder = new MediaRecorder(stream, options);
     session = {
       id: crypto.randomUUID(), title: message.title, tabId: message.tabId, startedAt: Date.now(),
-      mediaStartMs: 0, mediaEndMs: 0, state: "recording", mime: recorder.mimeType,
+      mode: message.mode, mediaStartMs: 0, mediaEndMs: 0, state: "recording", mime: recorder.mimeType,
       chunks: 0, bytes: 0, captions: message.captions ? "waiting" : "disabled", events: 0,
     };
     await begin(session);
@@ -88,14 +121,17 @@ async function start(message: { streamId: string; tabId: number; title: string; 
       previousEnd: 0, queued: 0, writes: Promise.resolve(), done, resolveDone, timer: 0,
     };
     recorder.addEventListener("dataavailable", (event) => {
-      if (!event.data.size || recording.failed) return;
+      if (!event.data.size || recording.failed || recording.discardTail) return;
       if (recording.queued + event.data.size > 8 * 1024 * 1024) {
         recording.failed = true;
-        void stop("Audio could not be saved fast enough.");
+        void stop("Media could not be saved fast enough.");
         return;
       }
       const endMs = Math.max(recording.previousEnd, Math.round(performance.now() - recording.origin));
-      const chunk = { sessionId: recording.session.id, sequence: recording.sequence++, startMs: recording.previousEnd, endMs, audio: event.data };
+      const chunk = {
+        sessionId: recording.session.id, sequence: recording.sequence++, startMs: recording.previousEnd,
+        captureOriginUtcMs: session?.captureOriginUtcMs, endMs, audio: event.data,
+      };
       recording.previousEnd = endMs;
       recording.queued += event.data.size;
       recording.writes = recording.writes.then(async () => {
@@ -103,25 +139,28 @@ async function start(message: { streamId: string; tabId: number; title: string; 
       }).catch((error: unknown) => {
         recording.failed = true;
         void stop(error instanceof Error && error.message.startsWith("Recording storage is full")
-          ? error.message : "Chrome could not save more audio. Previously saved audio is available if storage can be read.");
+          ? error.message : "Chrome could not save more media. Previously saved media is available if storage can be read.");
       }).finally(() => { recording.queued -= event.data.size; });
     });
     recorder.addEventListener("stop", () => {
       phase = "saving";
-      if (stream?.getAudioTracks().every((track) => track.readyState === "ended")) {
-        recording.reason ??= "The tab audio ended.";
-      }
+      if (!hasTracks()) recording.reason ??= "A required tab track ended.";
       void finalize(recording);
     }, { once: true });
     recorder.addEventListener("error", () => { void stop("Chrome stopped the audio recorder."); });
-    for (const track of stream.getAudioTracks()) {
-      track.addEventListener("ended", () => { void stop("The tab audio ended."); }, { once: true });
+    for (const track of stream.getTracks()) {
+      track.addEventListener("ended", () => { void stop("A required tab track ended."); }, { once: true });
     }
-    if (!stream.getAudioTracks().some((track) => track.readyState === "live")) throw new Error("The tab audio ended while starting.");
+    if (!hasTracks()) throw new Error("A required tab track ended while starting.");
+    recording.origin = performance.now();
+    session.captureOriginUtcMs = Date.now();
     recorder.start(CHUNK_MS);
     active = recording;
     phase = "recording";
-    recording.timer = window.setTimeout(() => { void stop("The recording reached its four-hour limit."); }, MAX_DURATION_MS);
+    recording.timer = window.setTimeout(
+      () => { void stop(video ? "The recording reached its 90-minute video limit." : "The recording reached its four-hour audio limit."); },
+      video ? MAX_VIDEO_DURATION_MS : MAX_DURATION_MS,
+    );
     notify();
     return session;
   } catch (error) {
@@ -146,7 +185,7 @@ async function handle(message: Record<string, unknown>): Promise<unknown> {
   switch (message.kind) {
     case "status": return status();
     case "start": return start(message as unknown as Parameters<typeof start>[0]);
-    case "stop": return stop(typeof message.reason === "string" ? message.reason : undefined);
+    case "stop": return stop(typeof message.reason === "string" ? message.reason : undefined, message.discardTail === true);
     case "evidence": {
       if (active?.session.id !== message.sessionId || phase !== "recording") return false;
       const event = message.event as Parameters<typeof putEvidence>[0];
@@ -157,7 +196,10 @@ async function handle(message: Record<string, unknown>): Promise<unknown> {
       packaging = true;
       try {
         const { session, chunks, evidence } = await readBundle(String(message.id));
-        exportUrl = URL.createObjectURL(await meetingZip(session, chunks, evidence));
+        const source = new Blob(chunks.map((chunk) => chunk.audio), { type: session.mime });
+        const { prepareMedia } = await import("./transcode.js");
+        const media = await prepareMedia(source, session.mode ?? "audio");
+        exportUrl = URL.createObjectURL(await meetingZip(session, chunks, evidence, media));
         exportTimer = window.setTimeout(revokeExport, 30 * 60 * 1_000);
         return { url: exportUrl };
       } finally {

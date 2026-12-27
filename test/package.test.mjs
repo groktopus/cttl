@@ -13,6 +13,12 @@ const session = {
   reason: "Chrome closed.",
   captions: "observed",
 };
+const media = {
+  name: "audio.mp3",
+  blob: new Blob(["exported"], { type: "audio/mpeg" }),
+  sha256: "0123456789abcdef",
+  tracks: [{ kind: "audio", codec: "mp3", firstPtsMs: 0, lastPacketEndMs: 975, channels: 2, sampleRate: 48000 }],
+};
 const chunks = [{ sequence: 0, endMs: 1000, audio: new Blob(["first"]) },
   { sequence: 1, endMs: 1000, audio: new Blob(["second"]) }];
 
@@ -21,7 +27,7 @@ test("sidecar preserves source labels, revisions, chronology limits and incomple
     kind: "caption", sequence, text, observationId: "observed-node", elapsedMs: 600 + sequence,
     speaker: 'Sample "speaker"',
   }));
-  const yaml = sidecar(session, chunks, evidence);
+  const yaml = sidecar(session, chunks, evidence, media);
   assert(yaml.includes('title: "Synthetic meeting\\nnew_key: false"'));
   assert(yaml.includes("from_approximate_ms: 1000"));
   assert(yaml.includes("until_ms: null"));
@@ -32,7 +38,7 @@ test("sidecar preserves source labels, revisions, chronology limits and incomple
 });
 
 test("meeting ZIP holds ordered audio and the versioned YAML sidecar", async () => {
-  const archive = new Uint8Array(await (await meetingZip(session, chunks, [])).arrayBuffer());
+  const archive = new Uint8Array(await (await meetingZip(session, chunks, [], media)).arrayBuffer());
   const view = new DataView(archive.buffer);
   const decoder = new TextDecoder();
   let offset = 0;
@@ -45,9 +51,12 @@ test("meeting ZIP holds ordered audio and the versioned YAML sidecar", async () 
     offset = start + size;
   }
   assert.equal(view.getUint32(offset, true), 0x02014b50);
-  assert.deepEqual(files.map(([file]) => file), ["audio.webm", "meeting.yaml"]);
-  assert.equal(files[0][1], "firstsecond");
-  assert.match(files[1][1], /^schema_version: 1\n/);
+  assert.deepEqual(files.map(([file]) => file), ["audio.mp3", "meeting.yaml"]);
+  assert.equal(files[0][1], "exported");
+  assert.match(files[1][1], /^schema_version: 2\n/);
+  assert.match(files[1][1], /duration_ms: 975/);
+  assert.match(files[1][1], /approximate_committed_end_ms: 1000/);
+  assert.match(files[1][1], /sha256: 0123456789abcdef/);
   assert.match(files[1][1], /evidence: \[\]/);
 });
 
