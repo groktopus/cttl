@@ -17,6 +17,7 @@ Bootstrap records 001–005 and technical proposals 006–007 and 009 remain **p
 | [011](011-select-tab-recording-mode-and-portable-download.md) | Select a tab recording mode and download portable media | Accepted for scoped implementation |
 | [012](012-save-recordings-to-a-local-folder.md) | Save recordings to a local folder automatically | Superseded by ADR 013 |
 | [013](013-keep-user-initiated-downloads.md) | Keep user-initiated downloads | Accepted |
+| [014](014-remember-recording-preferences.md) | Remember recording preferences across sessions | Accepted for scoped implementation |
 
 ## Lifecycle and approval
 
