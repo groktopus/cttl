@@ -210,8 +210,8 @@ function checkBundle(file, minimumSeconds, interrupted, video = false, checkFram
     const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", path], { encoding: "utf8" }));
     const tracks = probe.streams.map(({ codec_name }) => codec_name).sort();
     assert.deepEqual(tracks, video ? ["aac", "h264"] : ["mp3"]);
+    const picture = probe.streams.find((track) => track.codec_type === "video");
     if (video) {
-      const picture = probe.streams.find((track) => track.codec_type === "video");
       assert.deepEqual([picture.width, picture.height], [1920, 1080]);
       assert.match(sidecar, /source: rendered_tab_video/);
       assert.match(sidecar, /first_pts_ms: [0-9-]+/);
@@ -232,7 +232,7 @@ function checkBundle(file, minimumSeconds, interrupted, video = false, checkFram
       assert(frames.length > 30);
       assert(frames.every((frame) => frame.width === 1920 && frame.height === 1080));
     }
-    const pacing = video ? ["-fps_mode", "passthrough", "-enc_time_base:v", "-1"] : [];
+    const pacing = picture ? ["-fps_mode", "passthrough", "-enc_time_base:v", picture.time_base] : [];
     decoding = spawnSync("ffmpeg", ["-hide_banner", "-xerror", "-i", path, ...pacing, "-af", "volumedetect", "-f", "null", "-"], {
       stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", maxBuffer: 4 * 1024 * 1024,
     });
