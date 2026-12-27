@@ -1,0 +1,70 @@
+name: Publish to Chrome Web Store
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'groktopus/cttl' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: chrome-web-store
+      cancel-in-progress: false
+    environment: chrome-web-store
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify the release ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version' extension/manifest.json)
+          if [[ "$RELEASE_TAG" != "v$version" ]]; then
+            echo "::error::The release tag must be v$version."
+            exit 1
+          fi
+
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs" \
+            -X GET -f branch=main -f event=push -f head_sha="$GITHUB_SHA" -f status=success \
+            --jq '.workflow_runs[0].id // empty')
+          if [[ -z "$run_id" ]]; then
+            echo "::error::The release commit needs a successful Check extension run on main."
+            exit 1
+          fi
+          gh run download "$run_id" --name cttl-chrome --dir "$RUNNER_TEMP/checked"
+          gh release download "$RELEASE_TAG" --pattern cttl-chrome.zip --dir "$RUNNER_TEMP/release"
+          if ! cmp -s "$RUNNER_TEMP/checked/cttl-chrome.zip" "$RUNNER_TEMP/release/cttl-chrome.zip"; then
+            echo "::error::Attach cttl-chrome.zip from the successful Check extension run for this commit."
+            exit 1
+          fi
+          {
+            printf '**CTTL %s** from `%s`\n\n' "$version" "$GITHUB_SHA"
+            printf 'SHA-256: `%s`\n\n' "$(sha256sum "$RUNNER_TEMP/release/cttl-chrome.zip" | cut -d ' ' -f 1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Authenticate to Google Cloud
+        id: google
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.CWS_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+      - name: Submit the update for review
+        env:
+          CWS_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+        run: bash scripts/publish-chrome-web-store.sh "$RUNNER_TEMP/release/cttl-chrome.zip"
