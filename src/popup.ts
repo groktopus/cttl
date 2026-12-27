@@ -1,4 +1,4 @@
-import { isMeet, isVideoSyncMs, MAX_BYTES, MAX_VIDEO_BYTES, MAX_VIDEO_SYNC_MS, type CaptureStatus, type Session } from "./model.js";
+import { isMeet, MAX_BYTES, MAX_VIDEO_BYTES, type CaptureStatus, type Session } from "./model.js";
 
 function element<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -12,13 +12,6 @@ const confirm = element<HTMLDialogElement>("confirm");
 const captions = element<HTMLInputElement>("captions");
 const modeField = element<HTMLFieldSetElement>("mode");
 const videoMode = element<HTMLInputElement>("videoMode");
-const pictureDelay = element<HTMLInputElement>("pictureDelay");
-const syncPreference = "cttl.pictureDelayMs";
-const storedDelay = Number(localStorage.getItem(syncPreference));
-let pictureDelayMs = isVideoSyncMs(storedDelay) ? storedDelay : 0;
-pictureDelay.min = String(-MAX_VIDEO_SYNC_MS);
-pictureDelay.max = String(MAX_VIDEO_SYNC_MS);
-pictureDelay.value = String(pictureDelayMs);
 const recent = element("recent");
 const items = element("items");
 let view = "current";
@@ -211,7 +204,7 @@ async function run(operation: () => Promise<void>, returnTo?: [string, string]):
 
 async function downloadMeeting(row: Session): Promise<void> {
   announce("Preparing meeting download…");
-  await request("download", { id: row.id, pictureDelayMs: row.mode === "video" ? pictureDelayMs : 0 });
+  await request("download", { id: row.id });
   announce("Download started. Check Chrome Downloads for the file.");
 }
 
@@ -254,18 +247,6 @@ element("currentView").onclick = () => setView("current");
 element("libraryView").onclick = () => setView("library");
 search.oninput = () => renderLibrary();
 modeField.onchange = () => render();
-element<HTMLFormElement>("videoSyncForm").onsubmit = (event) => {
-  event.preventDefault();
-  const value = pictureDelay.valueAsNumber;
-  if (!isVideoSyncMs(value)) return;
-  try {
-    localStorage.setItem(syncPreference, String(value));
-    pictureDelayMs = value;
-    announce(value === 0 ? "Video sync adjustment cleared." : "Video sync adjustment saved.");
-  } catch {
-    announce("Chrome couldn’t save the video sync setting.");
-  }
-};
 
 void chrome.tabs.query({ active: true, currentWindow: true }).then(async ([activeTab]) => {
   tab = activeTab;

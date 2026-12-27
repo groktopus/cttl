@@ -1,5 +1,5 @@
 import { deleteSession, finish, sessions } from "./journal.js";
-import { isMeet, isRecordingMode, isVideoSyncMs, MAX_CAPTION_LENGTH, type CaptureStatus, type Coverage, type Evidence } from "./model.js";
+import { isMeet, isRecordingMode, MAX_CAPTION_LENGTH, type CaptureStatus, type Coverage, type Evidence } from "./model.js";
 
 const offscreenUrl = chrome.runtime.getURL("offscreen.html");
 const popupUrl = chrome.runtime.getURL("popup.html");
@@ -107,10 +107,8 @@ async function action(message: Record<string, unknown>): Promise<unknown> {
     }
     case "download": {
       const id = idFrom(message);
-      const pictureDelayMs = message.pictureDelayMs ?? 0;
-      if (!isVideoSyncMs(pictureDelayMs)) throw new Error("Choose a video sync adjustment from −500 to 500 ms.");
       await initializeRecorder();
-      const { url } = await recorder<{ url: string }>("package", { id, pictureDelayMs });
+      const { url } = await recorder<{ url: string }>("package", { id });
       try {
         const row = (await sessions()).find((item) => item.id === id);
         const title = (row?.title ?? "Meeting").replace(/[^\p{L}\p{N} -]+/gu, " ").trim().replace(/\s+/g, "-").slice(0, 65);

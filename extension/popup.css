@@ -40,9 +40,6 @@ p { margin: .45rem 0; overflow-wrap: anywhere; }
 #mode input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 #captionsOption { display: flex; align-items: baseline; gap: .35rem; margin-top: .65rem; }
 input[type="search"] { display: block; width: 100%; padding: .45rem .5rem; border-radius: .4rem; border: 1px solid var(--border); background: var(--surface); }
-#videoSync summary { cursor: pointer; color: var(--accent); }
-#videoSync form { margin-block: .4rem .65rem; }
-#pictureDelay { inline-size: 6rem; padding: .35rem; border: 1px solid var(--border); border-radius: .4rem; background: var(--surface); }
 ul { list-style: none; padding: 0; margin: .55rem 0 0; max-block-size: 18rem; overflow: auto; }
 li { padding: .6rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .actions, menu { display: flex; flex-wrap: wrap; gap: .45rem; padding: 0; }

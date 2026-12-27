@@ -5,7 +5,7 @@ import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { mkdir, readdir, rename } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const root = process.env.CTTL_TEST_ROOT;
@@ -250,9 +250,8 @@ function checkBundle(file, minimumSeconds, interrupted, video = false, checkFram
 function checkSyncAdjustment(before, after) {
   const extracted = [resolve(root, "sync-source.mp4"), resolve(root, "sync-adjusted.mp4")];
   try {
-    for (const [index, file] of [before, after].entries()) {
-      writeFileSync(extracted[index], execFileSync("unzip", ["-p", file, "video.mp4"], { maxBuffer: 16 * 1024 * 1024 }));
-    }
+    writeFileSync(extracted[0], before);
+    writeFileSync(extracted[1], execFileSync("unzip", ["-p", after, "video.mp4"], { maxBuffer: 16 * 1024 * 1024 }));
     for (const stream of ["a", "v"]) {
       const [original, adjusted] = extracted.map((path) => JSON.parse(execFileSync("ffprobe", [
         "-v", "error", "-select_streams", stream + ":0", "-show_packets", "-show_data_hash", "SHA256",
@@ -263,9 +262,16 @@ function checkSyncAdjustment(before, after) {
       const shift = stream === "v" ? .075 : 0;
       assert(adjusted.every((p, i) => Math.abs(Number(p.pts_time) - Number(original[i].pts_time) - shift) < .002));
     }
-    const yaml = [before, after].map((file) => execFileSync("unzip", ["-p", file, "meeting.yaml"], { encoding: "utf8" }));
-    assert.match(yaml[1], /picture_delay_ms: 75/);
-    assert.equal(yaml[0].split("source_journal:")[1], yaml[1].split("source_journal:")[1]);
+    const yaml = execFileSync("unzip", ["-p", after, "meeting.yaml"], { encoding: "utf8" });
+    assert.match(yaml, /picture_delay_ms: 75/);
+    const sourceJournal = yaml.split("source_journal:")[1].split("coverage:")[0];
+    let offset = 0;
+    for (const [, length, hash] of sourceJournal.matchAll(/bytes: (\d+)\n\s+sha256: "([0-9a-f]+)"/g)) {
+      const end = offset + Number(length);
+      assert.equal(createHash("sha256").update(before.subarray(offset, end)).digest("hex"), hash);
+      offset = end;
+    }
+    assert.equal(offset, before.length);
   } finally {
     for (const path of extracted) {
       try { unlinkSync(path); } catch (error) { if (error.code !== "ENOENT") throw error; }
@@ -364,25 +370,24 @@ try {
   assert.match(await evaluate(running, control.sessionId, "document.querySelector('#status').textContent"), /^Recording/);
   await evaluate(running, control.sessionId, "document.querySelector('#record').click()");
   await until("Video recording did not save", () => evaluate(running, control.sessionId, "!document.querySelector('#recent').hidden"));
+  const offscreenTarget = await until("The offscreen recorder wasn't available", async () => {
+    const { targetInfos } = await running.send("Target.getTargets");
+    return targetInfos.find((target) => target.url === `chrome-extension://${videoTab.id}/offscreen.html`);
+  });
+  const offscreen = await attach(running, offscreenTarget.targetId);
+  const raw = await evaluate(running, offscreen, `(async () => {
+    const journal = await import(chrome.runtime.getURL("journal.js"));
+    const [saved] = await journal.sessions();
+    const { chunks } = await journal.readBundle(saved.id);
+    const bytes = new Uint8Array(await new Blob(chunks.map(chunk => chunk.audio)).arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return btoa(binary);
+  })()`);
   const video = await download(running, control.sessionId, "document.querySelector('#recentDownload').click()");
   checkBundle(video, 4, false, true, true);
-  console.log("Every decoded frame stayed 1920×1080 after starting small and resizing the window.");
-  const baseline = resolve(downloads, "baseline.zip");
-  await rename(video, baseline);
-  await running.send("Target.closeTarget", { targetId: control.targetId }).catch(() => undefined);
-  control = await popup(running, videoTab.id, videoTab.targetId, videoTab.tabTargetId);
-  await evaluate(running, control.sessionId, `document.querySelector('#libraryView').click();
-    document.querySelector('#videoSync').open = true;
-    document.querySelector('#pictureDelay').value = "75";
-    document.querySelector('#videoSyncForm').requestSubmit();`);
-  await running.send("Target.closeTarget", { targetId: control.targetId });
-  control = await popup(running, videoTab.id, videoTab.targetId, videoTab.tabTargetId);
-  assert.equal(await evaluate(running, control.sessionId, "document.querySelector('#pictureDelay').value"), "75");
-  await evaluate(running, control.sessionId, "document.querySelector('#libraryView').click()");
-  const synced = await download(running, control.sessionId, "document.querySelector('#items button').click()");
-  checkBundle(synced, 4, false, true);
-  checkSyncAdjustment(baseline, synced);
-  console.log("The saved sync setting delayed only video by 75 ms on re-download and preserved both tracks’ packets.");
+  checkSyncAdjustment(Buffer.from(raw, "base64"), video);
+  console.log("Every decoded frame stayed 1920×1080 through resize. The exported picture was delayed 75 ms and both tracks’ encoded packets were identical.");
   await delay(600);
   await running.send("Target.closeTarget", { targetId: control.targetId }).catch(() => undefined);
   control = await videoCapture(running, videoTab);

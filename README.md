@@ -16,7 +16,7 @@ Recordings stay in this Chrome profile. **Download meeting** saves a ZIP with `a
 
 Video recording requests a fixed 1920 × 1080 output. CTTL targets up to 60 fps when Chrome reports encoder support, with a 30 fps fallback. You can enlarge the tab after starting a recording in a small window. The tab can reflow while the exported frame stays 1080p. The higher video bitrate can reach the existing storage limit sooner.
 
-If a video download has a consistent audio/video offset, open **Recordings → Video sync**, enter a delay in milliseconds and select **Save**. Positive values delay the picture and negative values delay the sound. The adjustment applies when you download video, including recordings already in the library. Use `0` to clear it.
+Video downloads apply a 75 ms picture delay to compensate for the late audio observed in Chrome’s H.264/AAC recording path. This also applies when downloading an earlier recording from the library. The adjustment is recorded in the YAML and leaves the source capture intact.
 
 Run `npm test` for build and package checks. The [architecture guide](docs/README.md) links the first-release plan and qualification status. Contributors and agents must follow [AGENTS.md](AGENTS.md).
 

@@ -4,9 +4,10 @@ import {
 } from "mediabunny";
 import { registerMp3Encoder } from "@mediabunny/mp3-encoder";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { isVideoSyncMs, MAX_VIDEO_BYTES, type RecordingMode } from "./model.js";
+import { MAX_VIDEO_BYTES, type RecordingMode } from "./model.js";
 import type { ExportMedia, ExportTrack } from "./package.js";
 
+const PICTURE_DELAY_MS = 75;
 let mp3Ready = false;
 
 async function makeMp3(source: Blob): Promise<Blob> {
@@ -61,7 +62,7 @@ function collectMedia(type: string, maxBytes: number) {
   return { target, blob: () => new Blob(parts, { type }) };
 }
 
-async function shiftVideoSync(source: Blob, pictureDelayMs: number): Promise<Blob> {
+async function delayPicture(source: Blob): Promise<Blob> {
   const input = new Input({ source: new BlobSource(source), formats: [MP4] });
   const collector = collectMedia("video/mp4", MAX_VIDEO_BYTES + 64 * 1024 * 1024);
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: "fragmented" }), target: collector.target });
@@ -77,18 +78,17 @@ async function shiftVideoSync(source: Blob, pictureDelayMs: number): Promise<Blo
     const sound = new EncodedAudioPacketSource("aac");
     output.addVideoTrack(picture);
     output.addAudioTrack(sound);
-    const delays = { video: Math.max(0, pictureDelayMs) / 1_000, audio: Math.max(0, -pictureDelayMs) / 1_000 };
     await output.start();
     await Promise.all([
       (async () => {
         for await (const packet of new EncodedPacketSink(video).packets()) {
-          await picture.add(packet.clone({ timestamp: packet.timestamp + delays.video }), { decoderConfig: videoConfig });
+          await picture.add(packet.clone({ timestamp: packet.timestamp + PICTURE_DELAY_MS / 1_000 }), { decoderConfig: videoConfig });
         }
         picture.close();
       })(),
       (async () => {
         for await (const packet of new EncodedPacketSink(audio).packets()) {
-          await sound.add(packet.clone({ timestamp: packet.timestamp + delays.audio }), { decoderConfig: audioConfig });
+          await sound.add(packet, { decoderConfig: audioConfig });
         }
         sound.close();
       })(),
@@ -150,12 +150,9 @@ async function contentHash(blob: Blob): Promise<string> {
   return Array.from(hash.digest(), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function prepareMedia(source: Blob, mode: RecordingMode, pictureDelayMs = 0): Promise<ExportMedia> {
-  if (!isVideoSyncMs(pictureDelayMs)) throw new Error("Choose a video sync adjustment from −500 to 500 ms.");
+export async function prepareMedia(source: Blob, mode: RecordingMode): Promise<ExportMedia> {
   const video = mode === "video";
-  let blob = source;
-  if (!video) blob = await makeMp3(source);
-  else if (pictureDelayMs) blob = await shiftVideoSync(source, pictureDelayMs);
+  const blob = video ? await delayPicture(source) : await makeMp3(source);
   const [tracks, hash] = await Promise.all([inspect(blob), contentHash(blob)]);
   const audioTrack = tracks.find((track) => track.kind === "audio");
   const videoTrack = tracks.find((track) => track.kind === "video");
@@ -166,5 +163,5 @@ export async function prepareMedia(source: Blob, mode: RecordingMode, pictureDel
     throw new Error(`The saved tracks couldn’t produce a complete ${video ? "MP4" : "MP3"} file. The recording is still saved.`);
   }
   return { name: video ? "video.mp4" : "audio.mp3", blob, sha256: hash, tracks,
-    pictureDelayMs: video ? pictureDelayMs : undefined };
+    pictureDelayMs: video ? PICTURE_DELAY_MS : undefined };
 }

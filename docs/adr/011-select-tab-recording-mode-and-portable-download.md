@@ -23,7 +23,7 @@ Use the existing local journal and export path. For audio-only sessions, retain 
 
 Update the next package schema to name the actual file, container, codecs, selected mode, track coverage and timing on the exported timeline. Keep source chunk hashes distinct from export-file integrity. Preserve the meaning of existing session rows and already downloaded v0.0.1 bundles. Conversion is part of producing the local download. It requires no account, cloud service or new capture source.
 
-The scoped export path can also apply an explicitly saved picture or sound delay. The adjustment changes packet presentation times in the local MP4 while preserving the original journal and encoded packets. Record the applied value as export metadata. The default is zero because the measured delay varies with the recording path and user environment.
+The scoped export path can remux the captured MP4 to correct timing while preserving the encoded packets and the original journal. After a local calibration and user review of a corrected sample, Magnus directed applying a fixed 75 ms picture delay on video exports. The sidecar records the applied value. This is a constant correction rather than per-session offset detection or drift compensation.
 
 ## Limits and qualification
 
