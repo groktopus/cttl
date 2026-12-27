@@ -12,6 +12,10 @@ This documentation establishes CTTL's capture-focused design conversation before
 6. [Integration boundary](architecture/integration-boundary.md): Zglo first-party mapping and vendor-neutral handoff.
 7. [Validation and open decisions](architecture/validation.md): evidence required before implementation and release claims.
 
+[First-release popup design](design/first-release-popup.md) describes the proposed recording, download and library flows for review.
+
+[SLC v0.0.1 build and release plan](releases/v0.0.1.md) sequences the browser proof, implementation and private qualification. [ADR 010](adr/010-scope-the-local-first-release.md) records the proposed first-release architecture.
+
 ## Documentation responsibilities
 
 arc42 is the living architectural narrative. C4 shows structure and boundaries; diagrams are not deployment promises. ADRs preserve decision history. The capture contract and validation plan supplement those three, avoiding a second competing architecture.

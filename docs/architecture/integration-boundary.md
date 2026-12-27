@@ -33,6 +33,8 @@ This is conceptual compatibility, not proof of a working ingestion API. No exist
 
 ## Next decisions, not implementation authorization
 
+For v0.0.1, [ADR 010](../adr/010-scope-the-local-first-release.md) proposes an explicit local download with playable audio and a YAML sidecar as the first handoff. The Zglo transport and import acknowledgement remain open.
+
 Agree on the minimal package schema and media assembly requirements; decide how input `openRead` represents multiple audio parts and companion events; select an initial transport and access/receipt model; define version compatibility and data retention. Confirm which Zglo capabilities actually exist before writing an integration. CTTL need not implement transcription or inference to fulfill its side of the boundary.
 
 Open-source intent concerns interoperability and future distribution. It does not change the repository's current private visibility, license or sharing settings.
