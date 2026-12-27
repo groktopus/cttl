@@ -1,0 +1,29 @@
+name: Bug report
+description: Tell us what went wrong in CTTL.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please keep meeting bundles, captions, private links, and identifying details out of this report. Send security or unintended capture reports through the [security policy](https://github.com/groktopus/cttl/blob/main/SECURITY.md).
+  - type: input
+    id: environment
+    attributes:
+      label: CTTL, Chrome, and operating system versions
+      description: Include the CTTL version or commit and how you installed it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If relevant, include the kind of tab, recording mode, and whether captions were enabled.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: What did you expect, and what happened? Sanitized errors or screenshots can help.
+    validations:
+      required: true

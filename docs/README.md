@@ -16,6 +16,8 @@ This documentation establishes CTTL's capture-focused design conversation before
 
 [SLC v0.0.1 build and release plan](releases/v0.0.1.md) sequences the browser proof, implementation and private qualification. [ADR 010](adr/010-scope-the-local-first-release.md) records the proposed first-release architecture.
 
+See [the contributor guide](../CONTRIBUTING.md) for local development and the [public release checklist](releases/public-readiness.md) for source and package readiness.
+
 ## Documentation responsibilities
 
 arc42 is the living architectural narrative. C4 shows structure and boundaries; diagrams are not deployment promises. ADRs preserve decision history. The capture contract and validation plan supplement those three, avoiding a second competing architecture.

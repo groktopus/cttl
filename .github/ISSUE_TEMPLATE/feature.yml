@@ -1,0 +1,18 @@
+name: Feature request
+description: Tell us what would make CTTL more useful.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe the situation and where CTTL gets in your way.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a better experience look like?
+      description: If you have a workaround or a suggestion, tell us about it. Keep examples free of private meeting details.
+    validations:
+      required: true
