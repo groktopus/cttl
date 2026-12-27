@@ -78,7 +78,7 @@ Storage: extension-owned IndexedDB is a proposed journal, not an indestructible 
 
 ## 9. Architectural decisions
 
-See [ADR index](../adr/README.md). ADRs 001–007, 009 and 010 are proposed; owner requirements within them are identified separately from recommended mechanisms. ADR 008 accepts the extension’s TypeScript language choice only. [ADR 010](../adr/010-scope-the-local-first-release.md) scopes the proposed v0.0.1 path through these building blocks.
+See [ADR index](../adr/README.md). ADRs 001–007 and 009 retain their individual proposal status. ADR 008 accepts the extension’s TypeScript language choice. [ADR 010](../adr/010-scope-the-local-first-release.md) accepts a scoped v0.0.1 path through these building blocks and records the approval evidence.
 
 ## 10. Quality requirements
 

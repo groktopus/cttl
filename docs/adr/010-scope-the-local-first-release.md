@@ -1,6 +1,6 @@
 # 010. Scope the local first release
 
-Status: proposed. Decision authority: Magnus Hedemark. Approval evidence: pending explicit approval and merge of the architecture revision. Implementation evidence: none.
+Status: accepted for v0.0.1 scope and the scoped Chrome proof. Decision authority: Magnus Hedemark. On December 26, 2026 (America/New_York), Magnus directed proceeding with the previously presented v0.0.1 plan and merging the software through pull request, without an additional approval round. This direction applies to the scope in documentation PR #3 as initially opened at `3344b4c79bb9f04f785c32a7d0b27594d4c7ee96`. Implementation evidence is pending.
 
 ## Context
 
@@ -14,6 +14,6 @@ For SLC v0.0.1, someone can record a meeting from Chrome's toolbar, see the reco
 
 ## Decisions and evidence still needed
 
-The proposed approval scope starts with a browser proof of generic playback, local commit and playable recovery. Record the supporting ADRs and applicable approval, and obtain explicit authorization and a merge before any proof code. Before completing the product implementation, review the proof and record audio container and recovery method, chunk and write limits, storage budget, tab navigation behavior, permission and participant notice approach, exact qualification environments, and package schema. The popup design covers intended behavior and the release plan assigns the checks. Failed recovery, unclear capture status or a failed privacy check blocks shipment. If the Meet adapter cannot be qualified, Magnus decides whether to change the v0.0.1 scope and record the change.
+The approved scope starts with a browser proof of generic playback, local commit and playable recovery after this documentation merges. Before completing implementation, record the proof results and the audio container and recovery method, chunk and write limits, storage budget, tab navigation behavior, permission and participant notice approach, exact qualification environments, and package schema. The popup design covers intended behavior and the release plan assigns the checks. Failed recovery, unclear capture status or a failed privacy check blocks shipment. If the Meet adapter cannot be qualified, record the limitation and bring any release scope change to Magnus.
 
 [Popup design](../design/first-release-popup.md) · [SLC v0.0.1 build and release plan](../releases/v0.0.1.md)
