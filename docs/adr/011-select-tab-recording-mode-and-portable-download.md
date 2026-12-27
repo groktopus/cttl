@@ -4,6 +4,8 @@ Status: accepted for scoped implementation, December 26, 2026 (America/New_York)
 
 ## User-facing behavior
 
+[ADR 012](012-save-recordings-to-a-local-folder.md) adds automatic local folder saves to the same package contract.
+
 The popup offers one mode choice before **Start recording**. **Audio only** is the default for a new recording. **Audio + video** is an explicit choice for the current tab. Beginning Start locks the mode through recording and saving. While active, show the selected mode beside the recording status and offer Stop. Keep the single toolbar recording indicator and the existing Recordings view.
 
 | Mode | Capture | ZIP contents |
