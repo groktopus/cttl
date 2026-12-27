@@ -12,7 +12,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; inline-size: min(322px, 100vw); color: var(--text); background: var(--surface); }
+body { margin: 0; inline-size: 320px; color: var(--text); background: var(--surface); }
 header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid var(--border); }
 .brand { letter-spacing: .06em; }
 nav { display: flex; flex-wrap: wrap; gap: .25rem; }
