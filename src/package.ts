@@ -108,7 +108,10 @@ export function sidecar(session: Session, chunks: Chunk[], evidence: Evidence[],
       `      first_pts_ms: ${track.firstPtsMs}`, `      last_packet_end_ms: ${track.lastPacketEndMs}`,
     );
     if (track.kind === "audio") lines.push(`      channels: ${track.channels}`, `      sample_rate_hz: ${track.sampleRate}`);
-    else lines.push(`      width: ${track.width}`, `      height: ${track.height}`, `      observed_prefix_fps: ${track.fps}`);
+    else lines.push(
+      `      width: ${track.width}`, `      height: ${track.height}`,
+      `      requested_max_fps: ${session.videoFrameRateLimit ?? "null"}`, `      observed_prefix_fps: ${track.fps}`,
+    );
   }
   lines.push(
     "source_journal:",

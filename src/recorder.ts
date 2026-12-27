@@ -1,5 +1,6 @@
 import { begin, commitChunk, finish, putEvidence, readBundle, sessions } from "./journal.js";
 import { meetingZip } from "./package.js";
+import { selectVideoProfile, standardVideoProfile, VIDEO_HEIGHT, VIDEO_WIDTH, type VideoProfile } from "./video-profile.js";
 import { CHUNK_MS, MAX_DURATION_MS, MAX_VIDEO_BYTES, MAX_VIDEO_DURATION_MS, isRecordingMode, type CaptureStatus, type RecordingMode, type Session } from "./model.js";
 
 interface Recording {
@@ -63,14 +64,20 @@ async function finalize(recording: Recording): Promise<void> {
   }
 }
 
-const VIDEO_WIDTH = 1920;
-const VIDEO_HEIGHT = 1080;
-const VIDEO_FPS = 30;
-const VIDEO_BITRATE = 2_700_000;
-const videoMime = [
-  "video/mp4;codecs=avc1.420028,mp4a.40.2",
-  "video/mp4;codecs=avc1,mp4a.40.2",
-];
+const audioMime = "audio/webm;codecs=opus";
+const canRecord = (mime: string) => MediaRecorder.isTypeSupported(mime);
+
+function createRecorder(stream: MediaStream, profile?: VideoProfile): MediaRecorder {
+  const options: MediaRecorderOptions & { videoKeyFrameIntervalDuration?: number } = {
+    mimeType: profile?.mimeType ?? audioMime,
+    audioBitsPerSecond: 64_000,
+  };
+  if (profile) {
+    options.videoBitsPerSecond = profile.bitrate;
+    options.videoKeyFrameIntervalDuration = CHUNK_MS;
+  }
+  return new MediaRecorder(stream, options);
+}
 
 async function checkVideoStorage(): Promise<void> {
   const reserve = 64 * 1024 * 1024;
@@ -85,23 +92,24 @@ async function start(message: { streamId: string; tabId: number; title: string; 
   if (phase !== "idle") throw new Error("A recording is already in progress.");
   if (!isRecordingMode(message.mode)) throw new Error("Choose a recording mode before starting.");
   const video = message.mode === "video";
-  const mimeType = video ? videoMime.find((type) => MediaRecorder.isTypeSupported(type)) : "audio/webm;codecs=opus";
-  if (!mimeType) throw new Error("This Chrome installation can’t record H.264/AAC video. Choose Audio only.");
   phase = "starting";
   let stream: MediaStream | undefined;
   let playback: AudioContext | undefined;
   let session: Session | undefined;
   try {
+    const probe = globalThis.VideoEncoder?.isConfigSupported?.bind(globalThis.VideoEncoder);
+    let profile = video ? await selectVideoProfile(canRecord, probe) : undefined;
+    if (video && !profile) throw new Error("This Chrome installation can’t record H.264/AAC video. Choose Audio only.");
     const source = { chromeMediaSource: "tab", chromeMediaSourceId: message.streamId };
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { mandatory: source } as MediaTrackConstraints,
-      video: video
+      video: profile
         ? {
           mandatory: {
             ...source,
             minWidth: VIDEO_WIDTH, maxWidth: VIDEO_WIDTH,
             minHeight: VIDEO_HEIGHT, maxHeight: VIDEO_HEIGHT,
-            maxFrameRate: VIDEO_FPS,
+            maxFrameRate: profile.fps,
           },
         } as MediaTrackConstraints
         : false,
@@ -113,15 +121,23 @@ async function start(message: { streamId: string; tabId: number; title: string; 
     playback = new AudioContext();
     playback.createMediaStreamSource(stream).connect(playback.destination);
     await playback.resume();
-    const options: MediaRecorderOptions & { videoKeyFrameIntervalDuration?: number } = { mimeType, audioBitsPerSecond: 64_000 };
-    if (video) {
-      options.videoBitsPerSecond = VIDEO_BITRATE;
-      options.videoKeyFrameIntervalDuration = CHUNK_MS;
+    let recorder: MediaRecorder;
+    try {
+      recorder = createRecorder(stream, profile);
+    } catch (error) {
+      const fallback = profile?.fps === 60 ? standardVideoProfile(canRecord) : undefined;
+      if (!fallback) throw error;
+      const [track] = stream.getVideoTracks();
+      await track.applyConstraints({
+        width: { exact: VIDEO_WIDTH }, height: { exact: VIDEO_HEIGHT }, frameRate: { max: fallback.fps },
+      });
+      profile = fallback;
+      recorder = createRecorder(stream, profile);
     }
-    const recorder = new MediaRecorder(stream, options);
     session = {
       id: crypto.randomUUID(), title: message.title, tabId: message.tabId, startedAt: Date.now(),
-      mode: message.mode, mediaStartMs: 0, mediaEndMs: 0, state: "recording", mime: recorder.mimeType,
+      mode: message.mode, videoFrameRateLimit: profile?.fps,
+      mediaStartMs: 0, mediaEndMs: 0, state: "recording", mime: recorder.mimeType,
       chunks: 0, bytes: 0, captions: message.captions ? "waiting" : "disabled", events: 0,
     };
     await begin(session);
