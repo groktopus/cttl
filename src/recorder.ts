@@ -1,7 +1,7 @@
 import { begin, commitChunk, finish, putEvidence, readBundle, sessions } from "./journal.js";
 import { meetingZip } from "./package.js";
 import { selectVideoProfile, standardVideoProfile, VIDEO_HEIGHT, VIDEO_WIDTH, type VideoProfile } from "./video-profile.js";
-import { CHUNK_MS, MAX_DURATION_MS, MAX_VIDEO_BYTES, MAX_VIDEO_DURATION_MS, isRecordingMode, type CaptureStatus, type RecordingMode, type Session } from "./model.js";
+import { CHUNK_MS, MAX_DURATION_MS, MAX_VIDEO_BYTES, MAX_VIDEO_DURATION_MS, isRecordingMode, isVideoSyncMs, type CaptureStatus, type RecordingMode, type Session } from "./model.js";
 
 interface Recording {
   session: Session;
@@ -225,7 +225,9 @@ async function handle(message: Record<string, unknown>): Promise<unknown> {
         const { session, chunks, evidence } = await readBundle(String(message.id));
         const source = new Blob(chunks.map((chunk) => chunk.audio), { type: session.mime });
         const { prepareMedia } = await import("./transcode.js");
-        const media = await prepareMedia(source, session.mode ?? "audio");
+        const pictureDelayMs = message.pictureDelayMs ?? 0;
+        if (!isVideoSyncMs(pictureDelayMs)) throw new Error("Invalid video sync adjustment.");
+        const media = await prepareMedia(source, session.mode ?? "audio", pictureDelayMs);
         exportUrl = URL.createObjectURL(await meetingZip(session, chunks, evidence, media));
         exportTimer = window.setTimeout(revokeExport, 30 * 60 * 1_000);
         return { url: exportUrl };

@@ -37,6 +37,15 @@
     <label for="search">Find a recording</label>
     <input type="search" id="search" placeholder="Search by title">
     <p id="storage" class="secondary"></p>
+    <details id="videoSync">
+      <summary>Video sync</summary>
+      <form id="videoSyncForm">
+        <label for="pictureDelay">Picture delay (ms)</label>
+        <p id="syncHelp" class="secondary">Positive delays the picture. Negative delays the sound. Applies to video downloads.</p>
+        <input id="pictureDelay" type="number" required step="1" aria-describedby="syncHelp">
+        <button type="submit">Save</button>
+      </form>
+    </details>
     <p id="empty" hidden>No recordings yet.</p>
     <ul id="items"></ul>
   </section>

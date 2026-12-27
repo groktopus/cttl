@@ -5,6 +5,11 @@ export const MAX_VIDEO_DURATION_MS = 90 * 60 * 1000;
 export const MAX_DURATION_MS = 4 * 60 * 60 * 1000;
 export const MAX_CAPTIONS = 6_000;
 export const MAX_CAPTION_LENGTH = 1_000;
+export const MAX_VIDEO_SYNC_MS = 500;
+
+export function isVideoSyncMs(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && Math.abs(value) <= MAX_VIDEO_SYNC_MS;
+}
 
 export type RecordingMode = "audio" | "video";
 
