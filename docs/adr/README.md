@@ -14,6 +14,7 @@ Bootstrap records 001–005 and technical proposals 006–007 and 009 remain **p
 | [008](008-use-typescript-for-the-extension.md) | Use TypeScript for the extension | Accepted: language selection only |
 | [009](009-prioritize-zglo-with-an-open-boundary.md) | Prioritize Zglo with an open boundary | Proposed integration design |
 | [010](010-scope-the-local-first-release.md) | Scope the local first release | Accepted for v0.0.1 scope and Chrome proof |
+| [011](011-select-tab-recording-mode-and-portable-download.md) | Select a tab recording mode and download portable media | Accepted for scoped implementation |
 
 ## Lifecycle and approval
 

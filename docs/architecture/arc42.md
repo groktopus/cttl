@@ -12,6 +12,8 @@ Expanded owner direction: preserve audio even when captions are running; collect
 
 Priority quality goals: privacy before completeness; honest capture status; recoverability of committed audio; replaceable platform adapters; contextual evidence without invented identities.
 
+[ADR 011](../adr/011-select-tab-recording-mode-and-portable-download.md) proposes a preflight choice between audio only and audio plus rendered tab video, with a portable local download for each mode. The mode is fixed for the session. This expands the shipped audio-only capture path subject to the ADR's approval and qualification.
+
 ## 2. Constraints
 
 Chrome's permission and activation rules apply even with automatic capture enabled. Detection, user policy, browser authorization and actual capture state are distinct. Generic `tabCapture` requires user invocation; fallback may therefore need a click and may contain a gap. A popup or suspendable service worker cannot be the sole owner of a long recording. Chrome 116+ supports service-worker stream-ID acquisition for recording in an offscreen document; the supported minimum Chrome version remains a decision.
