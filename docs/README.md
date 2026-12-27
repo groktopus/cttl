@@ -1,6 +1,6 @@
 # Architecture guide
 
-This documentation establishes CTTL's capture-focused design conversation before implementation. The product requirements below come from Magnus's November 11–12, 2026 direction (America/New_York). Technical decomposition and untested mechanisms remain **proposals** until explicitly approved and merged.
+This documentation establishes CTTL's capture-focused design conversation before implementation. The product requirements below come from Magnus's November 11–12, 2026 direction (America/New_York). Technical decomposition and untested mechanisms remain **proposals** until reviewed, accepted and merged.
 
 ## Read in this order
 
@@ -20,7 +20,7 @@ This documentation establishes CTTL's capture-focused design conversation before
 
 arc42 is the living architectural narrative. C4 shows structure and boundaries; diagrams are not deployment promises. ADRs preserve decision history. The capture contract and validation plan supplement those three, avoiding a second competing architecture.
 
-Maintainer approval must identify the relevant documentation revision or PR. Merge alone is not approval. Update proposed ADRs to accepted only with attributable approval evidence; implementation evidence stays separate. No technical proposal is represented as tested or implemented. The owner-selected TypeScript language choice is recorded separately in ADR 008; it does not approve the remaining architecture or select a downstream language.
+Record the factory’s architecture review against the relevant PR or revision. Keep approval and implementation evidence separate. The current review and merge workflow is in [AGENTS.md](../AGENTS.md).
 
 ## References
 
