@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { once } from "node:events";
+import { unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { mkdir, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -193,7 +194,7 @@ async function syntheticMeet(instance, extensionId) {
   console.log("Synthetic Meet caption consent, revisions and coverage loss passed with audio continuing.");
 }
 
-function checkBundle(file, minimumSeconds, interrupted, video = false) {
+function checkBundle(file, minimumSeconds, interrupted, video = false, checkFrames = false) {
   execFileSync("unzip", ["-t", file]);
   const name = video ? "video.mp4" : "audio.mp3";
   const media = execFileSync("unzip", ["-p", file, name], { maxBuffer: 24 * 1024 * 1024 });
@@ -202,19 +203,34 @@ function checkBundle(file, minimumSeconds, interrupted, video = false) {
   assert.match(sidecar, /source: mixed_tab_audio/);
   assert.match(sidecar, /media_clock: exported_container_presentation_timestamps/);
   assert(sidecar.includes(`sha256: ${createHash("sha256").update(media).digest("hex")}`));
-  const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", "pipe:0"],
-    { input: media, encoding: "utf8" }));
-  const tracks = probe.streams.map(({ codec_name }) => codec_name).sort();
-  assert.deepEqual(tracks, video ? ["aac", "h264"] : ["mp3"]);
-  if (video) {
-    const picture = probe.streams.find((track) => track.codec_type === "video");
-    assert(picture.width <= 1280 && picture.height <= 720);
-    assert.match(sidecar, /source: rendered_tab_video/);
-    assert.match(sidecar, /first_pts_ms: [0-9-]+/);
+  const path = resolve(root, name);
+  writeFileSync(path, media);
+  let decoding;
+  try {
+    const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", path], { encoding: "utf8" }));
+    const tracks = probe.streams.map(({ codec_name }) => codec_name).sort();
+    assert.deepEqual(tracks, video ? ["aac", "h264"] : ["mp3"]);
+    if (video) {
+      const picture = probe.streams.find((track) => track.codec_type === "video");
+      assert.deepEqual([picture.width, picture.height], [1920, 1080]);
+      assert.match(sidecar, /source: rendered_tab_video/);
+      assert.match(sidecar, /first_pts_ms: [0-9-]+/);
+      assert.match(sidecar, /width: 1920\s+height: 1080/);
+    }
+    if (checkFrames) {
+      const { frames } = JSON.parse(execFileSync("ffprobe", [
+        "-v", "error", "-select_streams", "v", "-show_frames", "-show_entries",
+        "frame=width,height", "-of", "json", path,
+      ], { encoding: "utf8" }));
+      assert(frames.length > 30);
+      assert(frames.every((frame) => frame.width === 1920 && frame.height === 1080));
+    }
+    decoding = spawnSync("ffmpeg", ["-hide_banner", "-xerror", "-i", path, "-af", "volumedetect", "-f", "null", "-"], {
+      stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", maxBuffer: 4 * 1024 * 1024,
+    });
+  } finally {
+    unlinkSync(path);
   }
-  const decoding = spawnSync("ffmpeg", ["-hide_banner", "-i", "pipe:0", "-af", "volumedetect", "-f", "null", "-"], {
-    input: media, stdio: ["pipe", "ignore", "pipe"], encoding: "utf8", maxBuffer: 4 * 1024 * 1024,
-  });
   assert.equal(decoding.status, 0, decoding.stderr);
   const matches = [...decoding.stderr.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)];
   const last = matches.at(-1);
@@ -298,14 +314,25 @@ try {
   const videoProfile = resolve(root, "profile-video");
   running = browser(videoProfile);
   const videoTab = await setup(running);
+  const { windowId } = await running.send("Browser.getWindowForTarget", { targetId: videoTab.targetId });
+  await running.send("Browser.setWindowBounds", { windowId, bounds: { left: 20, top: 50, width: 700, height: 520 } });
+  const smallWidth = await until("The starting viewport did not shrink", async () => {
+    const width = await evaluate(running, videoTab.page, "innerWidth");
+    return width < 800 && width;
+  });
   control = await videoCapture(running, videoTab);
-  console.log("Video capture started.");
-  await delay(5_200);
+  await running.send("Target.closeTarget", { targetId: control.targetId }).catch(() => undefined);
+  await delay(2_600);
+  await running.send("Browser.setWindowBounds", { windowId, bounds: { left: 20, top: 50, width: 1120, height: 840 } });
+  await until("The recording tab did not grow", async () => await evaluate(running, videoTab.page, "innerWidth") > smallWidth + 100);
+  await delay(2_600);
+  control = await popup(running, videoTab.id, videoTab.targetId, videoTab.tabTargetId);
+  assert.match(await evaluate(running, control.sessionId, "document.querySelector('#status').textContent"), /^Recording/);
   await evaluate(running, control.sessionId, "document.querySelector('#record').click()");
   await until("Video recording did not save", () => evaluate(running, control.sessionId, "!document.querySelector('#recent').hidden"));
   const video = await download(running, control.sessionId, "document.querySelector('#recentDownload').click()");
-  checkBundle(video, 4, false, true);
-  console.log("Normal video ZIP passed.");
+  checkBundle(video, 4, false, true, true);
+  console.log("Every decoded frame stayed 1920×1080 after starting small and resizing the window.");
   await delay(600);
 
   await running.send("Target.closeTarget", { targetId: control.targetId }).catch(() => undefined);

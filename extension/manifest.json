@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CTTL",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Record browser meeting audio locally and download it with timing and context.",
   "minimum_chrome_version": "116",
   "permissions": [

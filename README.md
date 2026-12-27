@@ -14,6 +14,8 @@ A Groktopus product. Capture first: audio and contextual evidence, not a transcr
 
 Recordings stay in this Chrome profile. **Download meeting** saves a ZIP with `audio.mp3` for audio-only recordings or `video.mp4` for audio plus video, alongside `meeting.yaml`. Existing audio recordings can also be downloaded as MP3. Tab capture includes the sound and, if selected, the picture rendered by the tab. Direct microphone input is unavailable. On Google Meet, the optional caption adapter attempts to capture displayed captions when enabled. Caption markup can change, and live Meet compatibility still needs qualification. Make sure you have permission to record before starting. Download anything you want to keep before removing the extension or clearing the profile.
 
+Video recording requests a fixed 1920 × 1080 output at up to 30 fps. You can enlarge the tab after starting a recording in a small window. The tab can reflow while the exported frame stays 1080p. The existing video storage limit can end a recording sooner at the higher bitrate.
+
 Run `npm test` for build and package checks. The [architecture guide](docs/README.md) links the first-release plan and qualification status. Contributors and agents must follow [AGENTS.md](AGENTS.md).
 
 Local downloads use [Mediabunny](https://github.com/Vanilagy/mediabunny) with its [LAME MP3 encoder extension](https://mediabunny.dev/guide/extensions/mp3-encoder), and [noble-hashes](https://github.com/paulmillr/noble-hashes). The build includes their license notices. [LAME source and license](https://lame.sourceforge.io/license.txt).
