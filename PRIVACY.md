@@ -1,6 +1,6 @@
 # CTTL privacy policy
 
-This policy explains how the CTTL Chrome extension from Groktopus handles data. It covers the extension’s recording, library, and export features.
+**CTTL is a 100% local Chrome extension from Groktopus.** It captures, processes, stores, and exports recordings on your device. CTTL does not send your recordings, captions, or recording metadata to any server.
 
 ## What CTTL accesses and why
 
@@ -12,7 +12,7 @@ CTTL saves the recording, its title, timing, and technical information used to s
 
 ## Where your data goes
 
-CTTL processes, stores, and exports recordings locally in Chrome. It does not send recording data to Groktopus or another service, collect telemetry, or require an account. The extension uses this data to record, recover, manage, and export your recordings and remember your recording choices. We do not sell or use that data for advertising. CTTL’s use of data accessed through Chrome APIs follows the [Chrome Web Store User Data Policy, including its Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use).
+CTTL does not collect telemetry or require an account. The extension uses this data to record, recover, manage, and export your recordings and remember your recording choices. We do not sell or use that data for advertising. CTTL’s use of data accessed through Chrome APIs follows the [Chrome Web Store User Data Policy, including its Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use).
 
 When you choose **Download meeting**, Chrome saves a separate ZIP with your media and a `meeting.yaml` file. The file can include the recording title, timings, and any captured captions and speaker labels. You decide whether to share the ZIP or its contents. If you share them or save them in a synced folder, the recipient or sync service may receive that copy.
 
