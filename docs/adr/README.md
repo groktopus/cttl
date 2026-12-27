@@ -13,6 +13,7 @@ Bootstrap records 001–005 and technical proposals 006–007 and 009 remain **p
 | [007](007-separate-detection-from-capture-authorization.md) | Separate detection from capture authorization | Proposed |
 | [008](008-use-typescript-for-the-extension.md) | Use TypeScript for the extension | Accepted: language selection only |
 | [009](009-prioritize-zglo-with-an-open-boundary.md) | Prioritize Zglo with an open boundary | Proposed integration design |
+| [010](010-scope-the-local-first-release.md) | Scope the local first release | Accepted for v0.0.1 scope and Chrome proof |
 
 ## Lifecycle and approval
 
