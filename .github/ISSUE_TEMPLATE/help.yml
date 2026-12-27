@@ -1,0 +1,14 @@
+name: Ask for help
+description: Get help installing, using, or contributing to CTTL.
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Where are you stuck?
+      description: Tell us what you want to do and what you have tried so far. For setup or recording questions, include your CTTL, Chrome, and OS versions.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Keep private meeting content out of the issue. See the [security policy](https://github.com/groktopus/cttl/blob/main/SECURITY.md) for security or privacy reports.

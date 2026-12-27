@@ -22,8 +22,10 @@ Video recording requests a fixed 1920 × 1080 output. CTTL targets up to 60 fps 
 
 Video downloads apply a 75 ms picture delay to compensate for the late audio observed in Chrome’s H.264/AAC recording path. This also applies when downloading an earlier recording from the library. The adjustment is recorded in the YAML and leaves the source capture intact.
 
-Run `npm test` for build and package checks. The [architecture guide](docs/README.md) links the first-release plan and qualification status. Contributors and agents must follow [AGENTS.md](AGENTS.md).
+## Get involved
 
-The [artwork library](assets/brand/README.md) has the mascot, editable SVGs, and icon exports.
+Questions, bug reports, and patches are welcome. Use the [issue forms](https://github.com/groktopus/cttl/issues/new/choose) or see the [contributor guide](CONTRIBUTING.md) to get started. The [architecture guide](docs/README.md) explains how CTTL works, and the [artwork library](assets/brand/README.md) has the mascot and icon exports.
 
-Local downloads use [Mediabunny](https://github.com/Vanilagy/mediabunny) with its [LAME MP3 encoder extension](https://mediabunny.dev/guide/extensions/mp3-encoder), and [noble-hashes](https://github.com/paulmillr/noble-hashes). The build includes their license notices. [LAME source and license](https://lame.sourceforge.io/license.txt).
+[Code of conduct](CODE_OF_CONDUCT.md) · [Privacy](PRIVACY.md) · [Security reporting](SECURITY.md)
+
+CTTL is licensed under the [MIT License](LICENSE). The [third-party notices](THIRD_PARTY_NOTICES.md) cover the bundled Mediabunny, LAME, and noble-hashes software.

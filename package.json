@@ -2,6 +2,7 @@
   "name": "cttl",
   "version": "0.0.8",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "tsc && node scripts/build-encoder.mjs && cp -R extension/. dist/",
