@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CTTL",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "Record browser meeting audio locally and download it with timing and context.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -18,9 +18,23 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "CTTL"
+    "default_title": "CTTL",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "19": "icons/icon-19.png",
+      "24": "icons/icon-24.png",
+      "32": "icons/icon-32.png",
+      "38": "icons/icon-38.png",
+      "48": "icons/icon-48.png"
+    }
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'"
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
   }
 }
