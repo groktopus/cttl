@@ -210,12 +210,19 @@ function checkBundle(file, minimumSeconds, interrupted, video = false, checkFram
     const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", path], { encoding: "utf8" }));
     const tracks = probe.streams.map(({ codec_name }) => codec_name).sort();
     assert.deepEqual(tracks, video ? ["aac", "h264"] : ["mp3"]);
+    const picture = probe.streams.find((track) => track.codec_type === "video");
     if (video) {
-      const picture = probe.streams.find((track) => track.codec_type === "video");
       assert.deepEqual([picture.width, picture.height], [1920, 1080]);
       assert.match(sidecar, /source: rendered_tab_video/);
       assert.match(sidecar, /first_pts_ms: [0-9-]+/);
       assert.match(sidecar, /width: 1920\s+height: 1080/);
+      assert.match(sidecar, /requested_max_fps: (30|60)\n/);
+      const { packets } = JSON.parse(execFileSync("ffprobe", [
+        "-v", "error", "-select_streams", "v:0", "-show_packets", "-show_entries", "packet=dts", "-of", "json", path,
+      ], { encoding: "utf8" }));
+      assert(packets.length > 1);
+      assert(packets.every((packet, i) => Number.isFinite(Number(packet.dts))
+        && (i === 0 || Number(packet.dts) > Number(packets[i - 1].dts))));
     }
     if (checkFrames) {
       const { frames } = JSON.parse(execFileSync("ffprobe", [
@@ -225,7 +232,8 @@ function checkBundle(file, minimumSeconds, interrupted, video = false, checkFram
       assert(frames.length > 30);
       assert(frames.every((frame) => frame.width === 1920 && frame.height === 1080));
     }
-    decoding = spawnSync("ffmpeg", ["-hide_banner", "-xerror", "-i", path, "-af", "volumedetect", "-f", "null", "-"], {
+    const pacing = picture ? ["-fps_mode", "passthrough", "-enc_time_base:v", picture.time_base] : [];
+    decoding = spawnSync("ffmpeg", ["-hide_banner", "-xerror", "-i", path, ...pacing, "-af", "volumedetect", "-f", "null", "-"], {
       stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", maxBuffer: 4 * 1024 * 1024,
     });
   } finally {

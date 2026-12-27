@@ -22,6 +22,7 @@ export interface Session {
   endedAt?: number;
   recoveredAt?: number;
   mode?: RecordingMode;
+  videoFrameRateLimit?: 30 | 60;
   captureOriginUtcMs?: number;
   mediaStartMs: number;
   mediaEndMs: number;
