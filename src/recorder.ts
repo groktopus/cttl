@@ -63,8 +63,12 @@ async function finalize(recording: Recording): Promise<void> {
   }
 }
 
+const VIDEO_WIDTH = 1920;
+const VIDEO_HEIGHT = 1080;
+const VIDEO_FPS = 30;
+const VIDEO_BITRATE = 2_700_000;
 const videoMime = [
-  "video/mp4;codecs=avc1.42001f,mp4a.40.2",
+  "video/mp4;codecs=avc1.420028,mp4a.40.2",
   "video/mp4;codecs=avc1,mp4a.40.2",
 ];
 
@@ -92,7 +96,14 @@ async function start(message: { streamId: string; tabId: number; title: string; 
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { mandatory: source } as MediaTrackConstraints,
       video: video
-        ? { mandatory: { ...source, maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 } } as MediaTrackConstraints
+        ? {
+          mandatory: {
+            ...source,
+            minWidth: VIDEO_WIDTH, maxWidth: VIDEO_WIDTH,
+            minHeight: VIDEO_HEIGHT, maxHeight: VIDEO_HEIGHT,
+            maxFrameRate: VIDEO_FPS,
+          },
+        } as MediaTrackConstraints
         : false,
     });
     const hasTracks = () => stream?.getAudioTracks().some((track) => track.readyState === "live")
@@ -104,7 +115,7 @@ async function start(message: { streamId: string; tabId: number; title: string; 
     await playback.resume();
     const options: MediaRecorderOptions & { videoKeyFrameIntervalDuration?: number } = { mimeType, audioBitsPerSecond: 64_000 };
     if (video) {
-      options.videoBitsPerSecond = 1_200_000;
+      options.videoBitsPerSecond = VIDEO_BITRATE;
       options.videoKeyFrameIntervalDuration = CHUNK_MS;
     }
     const recorder = new MediaRecorder(stream, options);
