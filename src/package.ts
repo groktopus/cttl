@@ -67,6 +67,7 @@ export interface ExportMedia {
   name: "audio.mp3" | "video.mp4";
   blob: Blob;
   sha256: string;
+  pictureDelayMs?: number;
   tracks: ExportTrack[];
 }
 
@@ -99,8 +100,11 @@ export function sidecar(session: Session, chunks: Chunk[], evidence: Evidence[],
     `  sha256: ${media.sha256}`,
     `  duration_ms: ${duration}`,
     "  direct_microphone: false",
-    "  tracks:",
   ];
+  if (media.pictureDelayMs !== undefined) lines.push(`  picture_delay_ms: ${media.pictureDelayMs}`);
+  lines.push(
+    "  tracks:",
+  );
   for (const track of media.tracks) {
     lines.push(
       `    - type: ${track.kind}`, `      codec: ${quote(track.codec)}`,

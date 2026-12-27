@@ -16,6 +16,8 @@ Recordings stay in this Chrome profile. **Download meeting** saves a ZIP with `a
 
 Video recording requests a fixed 1920 × 1080 output. CTTL targets up to 60 fps when Chrome reports encoder support, with a 30 fps fallback. You can enlarge the tab after starting a recording in a small window. The tab can reflow while the exported frame stays 1080p. The higher video bitrate can reach the existing storage limit sooner.
 
+Video downloads apply a 75 ms picture delay to compensate for the late audio observed in Chrome’s H.264/AAC recording path. This also applies when downloading an earlier recording from the library. The adjustment is recorded in the YAML and leaves the source capture intact.
+
 Run `npm test` for build and package checks. The [architecture guide](docs/README.md) links the first-release plan and qualification status. Contributors and agents must follow [AGENTS.md](AGENTS.md).
 
 Local downloads use [Mediabunny](https://github.com/Vanilagy/mediabunny) with its [LAME MP3 encoder extension](https://mediabunny.dev/guide/extensions/mp3-encoder), and [noble-hashes](https://github.com/paulmillr/noble-hashes). The build includes their license notices. [LAME source and license](https://lame.sourceforge.io/license.txt).

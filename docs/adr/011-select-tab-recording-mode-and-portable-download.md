@@ -23,6 +23,8 @@ Use the existing local journal and export path. For audio-only sessions, retain 
 
 Update the next package schema to name the actual file, container, codecs, selected mode, track coverage and timing on the exported timeline. Keep source chunk hashes distinct from export-file integrity. Preserve the meaning of existing session rows and already downloaded v0.0.1 bundles. Conversion is part of producing the local download. It requires no account, cloud service or new capture source.
 
+The scoped export path can remux the captured MP4 to correct timing while preserving the encoded packets and the original journal. After a local calibration and user review of a corrected sample, Magnus directed applying a fixed 75 ms picture delay on video exports. The sidecar records the applied value. This is a constant correction rather than per-session offset detection or drift compensation.
+
 ## Limits and qualification
 
 Keep the existing audio budget. For the video proof, evaluate a 720p, 30 fps ceiling, storage headroom before Start, and an explicit byte and duration limit. Record measured bitrate, memory and temporary export space before deciding user-facing video limits. Bound export memory on long and recovered sessions. Stop when the quota or recording budget is reached and keep the safely committed portion available. Preserve user-managed deletion and never clear older recordings to make space for a new one.

@@ -1,11 +1,13 @@
 import {
-  ALL_FORMATS, AppendOnlyStreamTarget, BlobSource, Conversion, Input, Mp3OutputFormat, Output,
+  ALL_FORMATS, AppendOnlyStreamTarget, BlobSource, Conversion, EncodedAudioPacketSource,
+  EncodedPacketSink, EncodedVideoPacketSource, Input, MP4, Mp3OutputFormat, Mp4OutputFormat, Output,
 } from "mediabunny";
 import { registerMp3Encoder } from "@mediabunny/mp3-encoder";
 import { sha256 } from "@noble/hashes/sha2.js";
-import type { RecordingMode } from "./model.js";
+import { MAX_VIDEO_BYTES, type RecordingMode } from "./model.js";
 import type { ExportMedia, ExportTrack } from "./package.js";
 
+const PICTURE_DELAY_MS = 75;
 let mp3Ready = false;
 
 async function makeMp3(source: Blob): Promise<Blob> {
@@ -17,41 +19,85 @@ async function makeMp3(source: Blob): Promise<Blob> {
   }
 
   const input = new Input({ source: new BlobSource(source), formats: ALL_FORMATS });
-  const parts: Blob[] = [];
-  let stored = 0;
-  let buffer = new Uint8Array(1024 * 1024);
-  let used = 0;
+  const collector = collectMedia("audio/mpeg", 192 * 1024 * 1024);
   try {
-    const output = new Output({
-      format: new Mp3OutputFormat({ xingHeader: false }),
-      target: new AppendOnlyStreamTarget(new WritableStream<Uint8Array>({
-        write(bytes) {
-          stored += bytes.byteLength;
-          if (stored > 192 * 1024 * 1024) throw new Error("The MP3 exceeds the download size limit.");
-          let offset = 0;
-          while (offset < bytes.length) {
-            const length = Math.min(buffer.length - used, bytes.length - offset);
-            buffer.set(bytes.subarray(offset, offset + length), used);
-            used += length;
-            offset += length;
-            if (used === buffer.length) {
-              parts.push(new Blob([buffer]));
-              buffer = new Uint8Array(buffer.length);
-              used = 0;
-            }
-          }
-        },
-        close() {
-          if (used) parts.push(new Blob([buffer.subarray(0, used)]));
-        },
-      })),
-    });
+    const output = new Output({ format: new Mp3OutputFormat({ xingHeader: false }), target: collector.target });
     const conversion = await Conversion.init({ input, output, audio: { codec: "mp3", bitrate: 96_000 } });
     if (!conversion.isValid || conversion.discardedTracks.length) {
       throw new Error("Chrome couldn’t decode the complete saved audio for an MP3 download.");
     }
     await conversion.execute();
-    return new Blob(parts, { type: "audio/mpeg" });
+    return collector.blob();
+  } finally {
+    input.dispose();
+  }
+}
+
+function collectMedia(type: string, maxBytes: number) {
+  const parts: Blob[] = [];
+  let stored = 0;
+  let buffer = new Uint8Array(1024 * 1024);
+  let used = 0;
+  const target = new AppendOnlyStreamTarget(new WritableStream<Uint8Array>({
+    write(bytes) {
+      stored += bytes.byteLength;
+      if (stored > maxBytes) throw new Error("The media exceeds the download size limit.");
+      let offset = 0;
+      while (offset < bytes.length) {
+        const length = Math.min(buffer.length - used, bytes.length - offset);
+        buffer.set(bytes.subarray(offset, offset + length), used);
+        used += length;
+        offset += length;
+        if (used === buffer.length) {
+          parts.push(new Blob([buffer]));
+          buffer = new Uint8Array(buffer.length);
+          used = 0;
+        }
+      }
+    },
+    close() {
+      if (used) parts.push(new Blob([buffer.subarray(0, used)]));
+    },
+  }));
+  return { target, blob: () => new Blob(parts, { type }) };
+}
+
+async function delayPicture(source: Blob): Promise<Blob> {
+  const input = new Input({ source: new BlobSource(source), formats: [MP4] });
+  const collector = collectMedia("video/mp4", MAX_VIDEO_BYTES + 64 * 1024 * 1024);
+  const output = new Output({ format: new Mp4OutputFormat({ fastStart: "fragmented" }), target: collector.target });
+  try {
+    const [video, audio] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()]);
+    if (!video || !audio || await video.getCodec() !== "avc" || await audio.getCodec() !== "aac") {
+      throw new Error("Video sync needs a recording with H.264 video and AAC audio.");
+    }
+    const [videoConfig, audioConfig] = await Promise.all([video.getDecoderConfig(), audio.getDecoderConfig()]);
+    if (!videoConfig || !audioConfig) throw new Error("CTTL could not read the saved track formats.");
+
+    const picture = new EncodedVideoPacketSource("avc");
+    const sound = new EncodedAudioPacketSource("aac");
+    output.addVideoTrack(picture);
+    output.addAudioTrack(sound);
+    await output.start();
+    await Promise.all([
+      (async () => {
+        for await (const packet of new EncodedPacketSink(video).packets()) {
+          await picture.add(packet.clone({ timestamp: packet.timestamp + PICTURE_DELAY_MS / 1_000 }), { decoderConfig: videoConfig });
+        }
+        picture.close();
+      })(),
+      (async () => {
+        for await (const packet of new EncodedPacketSink(audio).packets()) {
+          await sound.add(packet, { decoderConfig: audioConfig });
+        }
+        sound.close();
+      })(),
+    ]);
+    await output.finalize();
+    return collector.blob();
+  } catch (error) {
+    await output.cancel().catch(() => undefined);
+    throw error;
   } finally {
     input.dispose();
   }
@@ -106,7 +152,7 @@ async function contentHash(blob: Blob): Promise<string> {
 
 export async function prepareMedia(source: Blob, mode: RecordingMode): Promise<ExportMedia> {
   const video = mode === "video";
-  const blob = video ? source : await makeMp3(source);
+  const blob = video ? await delayPicture(source) : await makeMp3(source);
   const [tracks, hash] = await Promise.all([inspect(blob), contentHash(blob)]);
   const audioTrack = tracks.find((track) => track.kind === "audio");
   const videoTrack = tracks.find((track) => track.kind === "video");
@@ -116,5 +162,6 @@ export async function prepareMedia(source: Blob, mode: RecordingMode): Promise<E
     || (video && (videoTrack?.codec !== "avc" || videoTrack.lastPacketEndMs === null))) {
     throw new Error(`The saved tracks couldn’t produce a complete ${video ? "MP4" : "MP3"} file. The recording is still saved.`);
   }
-  return { name: video ? "video.mp4" : "audio.mp3", blob, sha256: hash, tracks };
+  return { name: video ? "video.mp4" : "audio.mp3", blob, sha256: hash, tracks,
+    pictureDelayMs: video ? PICTURE_DELAY_MS : undefined };
 }
