@@ -2,6 +2,8 @@
 
 Status: proposed documentation, not an executable schema or compatibility promise.
 
+The v0.0.1 implementation uses a narrower [download contract](../releases/v0.0.1-package.md). The broader contract below describes future capabilities and evidence requirements.
+
 ## Session manifest
 
 Use a versioned package with a unique capture/session occurrence ID, provider meeting ID when legitimately exposed, sanitized source URL, title with provenance, UTC start/end, monotonic timeline origin, adapter/version and capability report. Do not confuse a recurring room ID with a recording occurrence.
