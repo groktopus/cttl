@@ -145,7 +145,7 @@ async function download(instance, sessionId, expression) {
   });
 }
 
-async function syntheticMeet(instance, extensionId) {
+async function meetFixture(instance, id) {
   const url = "https://meet.google.com/abc-defg-hij";
   const html = `<!doctype html><title>Synthetic Meet fixture</title>
     <button onclick="const a=new AudioContext();const o=a.createOscillator();const g=a.createGain();
@@ -171,8 +171,20 @@ async function syntheticMeet(instance, extensionId) {
   const { targetInfos } = await instance.send("Target.getTargets", { filter: [{ type: "tab" }] });
   const tab = targetInfos.find((target) => target.url === url);
   assert(tab, "Synthetic Meet tab target was not exposed");
-  const control = await popup(instance, extensionId, targetId, tab.targetId);
-  await evaluate(instance, control.sessionId, "document.querySelector('#captions').click(); document.querySelector('#record').click()");
+  return { id, targetId, tabTargetId: tab.targetId, page };
+}
+
+async function syntheticMeet(instance, extensionId) {
+  const { id, targetId, tabTargetId, page } = await meetFixture(instance, extensionId);
+  let control = await popup(instance, id, targetId, tabTargetId);
+  assert.equal(await evaluate(instance, control.sessionId, "document.querySelector('#captions').checked"), false);
+  await evaluate(instance, control.sessionId, "document.querySelector('#captions').click()");
+  await until("Meet caption choice was not persisted", () => evaluate(instance, control.sessionId,
+    "chrome.storage.local.get('meetCaptions').then(value => value.meetCaptions === true)"));
+  await instance.send("Target.closeTarget", { targetId: control.targetId });
+  control = await popup(instance, id, targetId, tabTargetId);
+  assert.equal(await evaluate(instance, control.sessionId, "document.querySelector('#captions').checked"), true);
+  await evaluate(instance, control.sessionId, "document.querySelector('#record').click()");
   await until("The synthetic Meet caption adapter did not observe the region", () => evaluate(instance, control.sessionId,
     "document.querySelector('#captionStatus').textContent === 'Meet captions detected'"));
   await evaluate(instance, page, "document.querySelector('.ygicle').textContent = 'Revised caption'");
@@ -183,6 +195,7 @@ async function syntheticMeet(instance, extensionId) {
   assert.match(await evaluate(instance, control.sessionId, "document.querySelector('#status').textContent"), /^Recording/);
   await evaluate(instance, control.sessionId, "document.querySelector('#record').click()");
   await until("The synthetic Meet recording did not save", () => evaluate(instance, control.sessionId, "!document.querySelector('#recent').hidden"));
+  assert.equal(await evaluate(instance, control.sessionId, "document.querySelector('#captions').checked"), true);
   const file = await download(instance, control.sessionId, "document.querySelector('#recentDownload').click()");
   const yaml = execFileSync("unzip", ["-p", file, "meeting.yaml"], { encoding: "utf8" });
   assert.match(yaml, /source_speaker_label: "Sample speaker"/);
@@ -312,6 +325,7 @@ try {
   running = browser();
   const first = await setup(running);
   let control = await popup(running, first.id, first.targetId, first.tabTargetId);
+  assert.equal(await evaluate(running, control.sessionId, "document.querySelector('#audioMode').checked"), true);
   await evaluate(running, control.sessionId, "document.querySelector('#record').click()");
   await until("Tab recording did not start", () => evaluate(running, control.sessionId,
     "document.querySelector('#status').textContent.startsWith('Recording') || (document.querySelector('#feedback').textContent && (()=>{throw Error(document.querySelector('#feedback').textContent)})())"));
@@ -348,6 +362,35 @@ try {
   await until("Deleted session still appears", () => evaluate(running, control.sessionId, "document.querySelectorAll('#items li').length === 1"));
   console.log("Browser crash recovery, interrupted bundle and library deletion passed.");
   await syntheticMeet(running, again.id);
+
+  control = await popup(running, again.id, again.targetId, again.tabTargetId);
+  assert.equal(await evaluate(running, control.sessionId, "document.querySelector('#captionsOption').hidden"), true);
+  await evaluate(running, control.sessionId, "document.querySelector('#videoMode').click()");
+  await until("Video mode was not persisted", () => evaluate(running, control.sessionId,
+    "chrome.storage.local.get('recordingMode').then(value => value.recordingMode === 'video')"));
+  running.child.kill("SIGTERM");
+  await running.exit;
+
+  running = browser();
+  const rememberedTab = await setup(running, again.id);
+  control = await popup(running, rememberedTab.id, rememberedTab.targetId, rememberedTab.tabTargetId);
+  assert(await evaluate(running, control.sessionId,
+    "document.querySelector('#videoMode').checked && document.querySelector('#captionsOption').hidden && document.querySelector('#record').textContent === 'Start recording'"));
+  await evaluate(running, control.sessionId, "document.querySelector('#audioMode').click()");
+  await until("Audio mode was not persisted", () => evaluate(running, control.sessionId,
+    "chrome.storage.local.get('recordingMode').then(value => value.recordingMode === 'audio')"));
+  await running.send("Target.closeTarget", { targetId: control.targetId });
+  const rememberedMeet = await meetFixture(running, again.id);
+  control = await popup(running, rememberedMeet.id, rememberedMeet.targetId, rememberedMeet.tabTargetId);
+  assert(await evaluate(running, control.sessionId,
+    "document.querySelector('#audioMode').checked && !document.querySelector('#captionsOption').hidden && document.querySelector('#captions').checked"));
+  await evaluate(running, control.sessionId, "document.querySelector('#captions').click()");
+  await until("Turning Meet captions off was not persisted", () => evaluate(running, control.sessionId,
+    "chrome.storage.local.get('meetCaptions').then(value => value.meetCaptions === false)"));
+  await running.send("Target.closeTarget", { targetId: control.targetId });
+  control = await popup(running, rememberedMeet.id, rememberedMeet.targetId, rememberedMeet.tabTargetId);
+  assert.equal(await evaluate(running, control.sessionId, "document.querySelector('#captions').checked"), false);
+  console.log("Recording mode and Meet captions survive popup closure and Chrome restart, and can be turned off again.");
 
   running.child.kill("SIGTERM");
   await running.exit;

@@ -1,4 +1,4 @@
-import { isMeet, MAX_BYTES, MAX_VIDEO_BYTES, type CaptureStatus, type Session } from "./model.js";
+import { isMeet, MAX_BYTES, MAX_VIDEO_BYTES, type CaptureStatus, type RecordingMode, type Session } from "./model.js";
 
 function element<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -11,12 +11,14 @@ const search = element<HTMLInputElement>("search");
 const confirm = element<HTMLDialogElement>("confirm");
 const captions = element<HTMLInputElement>("captions");
 const modeField = element<HTMLFieldSetElement>("mode");
+const audioMode = element<HTMLInputElement>("audioMode");
 const videoMode = element<HTMLInputElement>("videoMode");
 const recent = element("recent");
 const items = element("items");
 let view = "current";
 let tab: chrome.tabs.Tab | undefined;
 let state: CaptureStatus & { recordings: Session[] } = { phase: "idle", session: null, recordings: [] };
+let initialized = false;
 let ready = false;
 let busy = false;
 let refreshInFlight = false;
@@ -34,6 +36,16 @@ async function request<T>(kind: string, values: Record<string, unknown> = {}): P
 function announce(text: string): void {
   feedback.textContent = text;
   feedback.hidden = !text;
+}
+
+function selectedMode(): RecordingMode {
+  return videoMode.checked ? "video" : "audio";
+}
+
+function remember(preferences: { recordingMode?: RecordingMode; meetCaptions?: boolean }): void {
+  void chrome.storage.local.set(preferences).catch(() => {
+    announce("Chrome couldn’t remember this recording choice.");
+  });
 }
 
 function duration(ms: number): string {
@@ -65,6 +77,7 @@ function render(): void {
     ? isRecording ? "Tab audio + video · No microphone input" : "Includes visible tab content, such as chat. No microphone input."
     : "Tab audio only · No microphone input";
   modeField.disabled = !ready || busy || phase !== "idle";
+  captions.disabled = modeField.disabled;
   element("captionsOption").hidden = !ready || phase !== "idle" || !isMeet(tab?.url);
   const captionStatus = element("captionStatus");
   captionStatus.hidden = !session || session.captions === "disabled";
@@ -211,9 +224,6 @@ async function downloadMeeting(row: Session): Promise<void> {
 record.onclick = () => {
   if (!recent.hidden) {
     offeredRecording = undefined;
-    videoMode.checked = false;
-    const audioMode = modeField.querySelector<HTMLInputElement>('input[value="audio"]');
-    if (audioMode) audioMode.checked = true;
     render();
     record.focus();
     return;
@@ -228,8 +238,7 @@ record.onclick = () => {
       offeredRecording = undefined;
       state.phase = "starting";
       render();
-      await request("start", { tabId: tab?.id, captions: captions.checked, mode: videoMode.checked ? "video" : "audio" });
-      captions.checked = false;
+      await request("start", { tabId: tab?.id, captions: isMeet(tab?.url) && captions.checked, mode: selectedMode() });
       offeredRecording = undefined;
     }
   });
@@ -246,12 +255,24 @@ confirm.addEventListener("close", () => {
 element("currentView").onclick = () => setView("current");
 element("libraryView").onclick = () => setView("library");
 search.oninput = () => renderLibrary();
-modeField.onchange = () => render();
+modeField.onchange = () => {
+  remember({ recordingMode: selectedMode() });
+  render();
+};
+captions.onchange = () => remember({ meetCaptions: captions.checked });
 
-void chrome.tabs.query({ active: true, currentWindow: true }).then(async ([activeTab]) => {
+const savedPreferences = chrome.storage.local.get(["recordingMode", "meetCaptions"]).catch(() => {
+  announce("Chrome couldn’t load your recording choices. Using audio only with captions off.");
+  return { recordingMode: "audio", meetCaptions: false };
+});
+void Promise.all([chrome.tabs.query({ active: true, currentWindow: true }), savedPreferences]).then(async ([[activeTab], saved]) => {
   tab = activeTab;
+  videoMode.checked = saved.recordingMode === "video";
+  audioMode.checked = !videoMode.checked;
+  captions.checked = saved.meetCaptions === true;
+  initialized = true;
   await refresh();
 }).catch((error: unknown) => announce(String(error)));
 window.setInterval(() => {
-  if (!busy) void refresh().catch((error: unknown) => announce(String(error)));
+  if (initialized && !busy) void refresh().catch((error: unknown) => announce(String(error)));
 }, 1_000);
