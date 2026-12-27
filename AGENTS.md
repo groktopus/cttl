@@ -4,9 +4,9 @@
 
 Before designing or building anything, read [docs/README.md](docs/README.md), the [arc42 architecture](docs/architecture/arc42.md), the [C4 views](docs/architecture/c4.md), and all relevant [ADRs](docs/adr/README.md). Check their status, assumptions, unresolved questions, and approval evidence.
 
-If a proposed change conflicts with the established architecture, stop implementation. First propose new or revised architectural documentation, obtain explicit maintainer approval, and merge that documentation. **Both approval and merge must happen before any conflicting code is written.** A draft PR, an agent's endorsement, or a merge without approval is not sufficient. Do not bundle conflicting implementation into the documentation PR or write it speculatively while awaiting approval.
+If a proposed change conflicts with the established architecture, first review and merge a separate architecture PR. Keep implementation out of that PR. Record decisions and unresolved choices in the architecture, and reference the accepted ADRs and merged documentation PR in implementation work.
 
-For this bootstrap, there is no implementation authorization: documentation only. Proposed architecture is not an accepted implementation plan. Record unresolved choices rather than quietly settling them. Reference accepted ADRs and the approving merged documentation PR in subsequent implementation work.
+Magnus sets product direction and authorizes scope changes through his requests. Within that scope, the software factory reviews and approves its own architecture and implementation PRs. Review the exact revision, record the decision and evidence, verify applicable checks, and merge under existing branch protections. The factory does not request routine PR approval. Repository visibility and other explicitly reserved decisions remain with Magnus.
 
 Magnus Hedemark is the project decision authority. Preserve accepted decision history; supersede changed decisions with a linked ADR rather than erasing the original rationale. Keep arc42, C4, and ADRs consistent.
 
@@ -24,4 +24,4 @@ Magnus Hedemark is the project decision authority. Preserve accepted decision hi
 
 ## Evidence and review
 
-Document decisions separately from hypotheses and measured results. Contract fixtures and test plans are not proof that live meeting platforms work. No application code, dependency scaffolding, runtime configuration, or deployment artifacts belong in the initial documentation change.
+Document decisions separately from hypotheses and measured results. Contract fixtures and test plans are not proof that live meeting platforms work. Keep architecture PRs documentation-only.

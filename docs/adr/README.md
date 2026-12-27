@@ -17,7 +17,7 @@ Bootstrap records 001–005 and technical proposals 006–007 and 009 remain **p
 
 ## Lifecycle and approval
 
-Use `proposed → accepted | rejected`, then `deprecated` or `superseded` where appropriate. Magnus Hedemark is decision authority. Acceptance requires explicit approval of the named revision/PR, recorded with date and evidence, followed by merge before implementation. Do not self-approve an agent proposal or infer approval from silence. Record implementation/test evidence separately from decision approval.
+Use `proposed → accepted | rejected`, then `deprecated` or `superseded` where appropriate. Magnus Hedemark sets product direction. For authorized changes, the software factory reviews and approves the architecture revision, records the decision and evidence, and merges the architecture before implementation. Record implementation and test evidence separately from decision approval.
 
 Preserve accepted records. A changed decision normally gets the next sequential ADR and a reciprocal supersession link; keep the original rationale. Update arc42/C4 and this index in the same architecture change. Documentation corrections that do not change meaning should be clearly identified.
 
