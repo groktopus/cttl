@@ -1,6 +1,6 @@
 # 011. Select a tab recording mode and download portable media
 
-Status: proposed. Decision authority: Magnus Hedemark. The requested behavior is recorded below. Approval of this architecture revision is pending. This decision would extend the scope of [ADR 010](010-scope-the-local-first-release.md). Implementation evidence: none.
+Status: accepted for scoped implementation, December 26, 2026 (America/New_York). The factory reviewed PR #5 at `090455a` under the workflow adopted in PR #6. Review confirmed the requested formats, session-scoped mode, local processing, compatibility with saved audio, and explicit recovery gates. This decision extends [ADR 010](010-scope-the-local-first-release.md). Implementation evidence is pending.
 
 ## User-facing behavior
 
