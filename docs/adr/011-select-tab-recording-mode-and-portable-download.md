@@ -6,6 +6,8 @@ Status: accepted for scoped implementation, December 26, 2026 (America/New_York)
 
 [ADR 013](013-keep-user-initiated-downloads.md) retains the user-initiated download for this package contract.
 
+[ADR 014](014-remember-recording-preferences.md) makes audio only the first-use default and restores the last explicit mode and Meet caption choices on subsequent starts.
+
 The popup offers one mode choice before **Start recording**. **Audio only** is the default for a new recording. **Audio + video** is an explicit choice for the current tab. Beginning Start locks the mode through recording and saving. While active, show the selected mode beside the recording status and offer Stop. Keep the single toolbar recording indicator and the existing Recordings view.
 
 | Mode | Capture | ZIP contents |

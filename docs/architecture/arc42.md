@@ -48,7 +48,7 @@ These are responsibilities, not a chosen framework, package layout, or working i
 
 ## 6. Runtime view
 
-**Manual generic capture:** user invokes toolbar recording → permission/activation checks → capture starts → local journal commits chunks → status reflects actual coverage → stop flushes/finalizes → package remains available under retention policy.
+**Manual generic capture:** popup restores profile-local preferences → user reviews the selected mode and invokes recording → permission/activation checks → capture starts → local journal commits chunks → status reflects actual coverage → stop flushes/finalizes → package remains available under retention policy. See [ADR 014](../adr/014-remember-recording-preferences.md).
 
 **Recognized meeting:** opt-in policy and verified joined state → adapter assesses capabilities → permitted capture begins with visible indicator; otherwise prompt for user-activated tab capture. A noisy lobby is not proof of joining a meeting.
 
