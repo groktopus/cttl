@@ -2,6 +2,8 @@
 
 Status: accepted for v0.0.1 scope and the scoped Chrome proof. Decision authority: Magnus Hedemark. On December 26, 2026 (America/New_York), Magnus directed proceeding with the previously presented v0.0.1 plan and merging the software through pull request, without an additional approval round. This direction applies to the scope in documentation PR #3 as initially opened at `3344b4c79bb9f04f785c32a7d0b27594d4c7ee96`. Implementation evidence is pending.
 
+[ADR 011](011-select-tab-recording-mode-and-portable-download.md) proposes an extension to the capture and download scope for a later version.
+
 ## Context
 
 For SLC v0.0.1, someone can record a meeting from Chrome's toolbar, see the recording state, stop, download the meeting, and return later to manage their saved recordings. The owner wants a generic path for unfamiliar sites and a way to add support for meeting providers, starting with Google Meet. Local use is the default. Remote services require an explicit opt-in. CTTL captures audio and contextual evidence for consumers such as Zglo.

@@ -2,6 +2,8 @@
 
 Status: proposal for review by Magnus Hedemark. The product direction comes from the owner discussion about a simple, lovable, complete first release. The interaction details below are design proposals. Chrome behavior and usability still need verification.
 
+The proposed follow-up adds one pre-recording mode control while retaining the single start/stop/download flow. See [ADR 011](../adr/011-select-tab-recording-mode-and-portable-download.md).
+
 A person attending a call or webinar can start recording from Chrome, tell at a glance that recording is active, and leave with a usable copy of the meeting. They can come back later to find, download or delete a saved recording. The full flow works locally without an account. Remote services require an explicit opt-in. Transcription belongs with Zglo or another consumer.
 
 ## What opens from the toolbar
