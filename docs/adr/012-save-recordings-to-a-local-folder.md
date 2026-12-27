@@ -1,6 +1,6 @@
 # 012. Save recordings to a local folder automatically
 
-Status: accepted for implementation after this architecture PR merges. Factory review traces the scope to Magnus Hedemark’s request for automatic saves, a persistent folder chooser, and a lowercase `cttl` directory under Documents by default. Implementation evidence is pending. This extends the handoff in [ADR 011](011-select-tab-recording-mode-and-portable-download.md).
+Status: superseded by [ADR 013](013-keep-user-initiated-downloads.md) before implementation was merged. The factory reviewed the original request for automatic saves, a persistent folder chooser, and a lowercase `cttl` directory under Documents, then merged the architecture in PR #8. The design below records that original decision.
 
 ## Behavior
 

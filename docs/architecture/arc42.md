@@ -64,7 +64,7 @@ These are responsibilities, not a chosen framework, package layout, or working i
 
 ## 7. Deployment view
 
-[ADR 012](../adr/012-save-recordings-to-a-local-folder.md) adds an on-demand, per-user native helper for the local folder handoff on macOS. The helper resolves Documents or the directory selected through the OS picker. It writes the portable package and reports the result to the local journal.
+[ADR 013](../adr/013-keep-user-initiated-downloads.md) retains the user-initiated Chrome download for the local folder handoff. The extension prepares the portable package and Chrome handles saving it.
 
 A proposed Manifest V3 extension runs in a Chrome profile. The service worker coordinates; an offscreen document can own generic recording. Platform-page integration may require a main-world hook and validated bridge, but the media transport and recording placement are unresolved. A page-owned MediaStream cannot simply be sent through extension runtime JSON messaging. Candidate designs include recording inside a page-owned runtime and bridging bounded encoded chunks, or a separately demonstrated media transport into an extension recorder; neither is selected yet. The page can tamper with MAIN-world code. Origin checks or a bridge token alone do not make page evidence authoritative; enforce session binding, allowlisted message types, sizes/rates and zero privileged command surface. Local journal ownership and explicit bridge transport must be settled before adapter implementation.
 
