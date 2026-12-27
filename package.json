@@ -1,0 +1,14 @@
+{
+  "name": "cttl",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && cp -R extension/. dist/",
+    "test": "npm run build && node --test 'test/*.test.mjs'"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.1.32",
+    "typescript": "5.9.3"
+  }
+}

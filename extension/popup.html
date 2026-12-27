@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CTTL</title>
+<link rel="stylesheet" href="popup.css">
+<script type="module" src="popup.js"></script>
+</head>
+<body>
+<header>
+  <strong class="brand">CTTL</strong>
+  <nav aria-label="CTTL views">
+    <button id="currentView" hidden>Back to recording</button>
+    <button id="libraryView">Recordings</button>
+  </nav>
+</header>
+<main>
+  <p id="feedback" role="status" hidden></p>
+  <section id="current" aria-label="Current recording">
+    <p id="status" class="state" role="status">Loading recording status…</p>
+    <h1 id="tabTitle">Current tab</h1>
+    <p id="audioDetail" class="secondary"></p>
+    <p id="captionStatus" class="secondary" hidden></p>
+    <label id="captionsOption" hidden><input id="captions" type="checkbox"> Include Google Meet captions</label>
+    <div id="recent" hidden>
+      <p id="recentTitle"></p>
+      <button id="recentDownload" class="primary">Download meeting</button>
+    </div>
+    <button id="record" class="primary" disabled>Start recording</button>
+  </section>
+  <section id="library" aria-label="Saved recordings" hidden>
+    <label for="search">Find a recording</label>
+    <input type="search" id="search" placeholder="Search by title">
+    <p id="storage" class="secondary"></p>
+    <p id="empty" hidden>No recordings yet.</p>
+    <ul id="items"></ul>
+  </section>
+</main>
+<dialog id="confirm">
+  <form method="dialog">
+    <h2>Delete recording?</h2>
+    <p id="confirmText"></p>
+    <p>Downloaded copies will stay on disk.</p>
+    <menu><button value="cancel" autofocus>Cancel</button><button class="danger" value="delete">Delete</button></menu>
+  </form>
+</dialog>
+</body>
+</html>
