@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">CTTL cuttlefish</title>
+  <desc id="desc">A stylized cuttlefish viewed from above, with its mantle at the top, broad undulating fins, and arms and two long feeding tentacles pointing down.</desc>
+  <rect x="2" y="2" width="124" height="124" rx="28" fill="#112d38"/>
+  <!-- Long feeding tentacles, with subtle club-shaped ends -->
+  <path d="M43 77 C32 86 28 98 33 108 C36 114 41 116 44 113 M85 77 C96 86 100 98 95 108 C92 114 87 116 84 113" fill="none" stroke="#7ee5cf" stroke-width="7" stroke-linecap="round"/>
+  <!-- Eight shorter arms -->
+  <g fill="none" stroke-linecap="round" stroke="#7ee5cf" stroke-width="5.8">
+    <path d="M47 78 C38 89 40 98 47 103"/>
+    <path d="M52 81 C47 91 47 101 53 108"/>
+    <path d="M57 82 Q53 96 59 109"/>
+    <path d="M61 82 Q59 99 63 111"/>
+    <path d="M67 82 Q69 99 65 111"/>
+    <path d="M71 82 Q75 96 69 109"/>
+    <path d="M76 81 C81 91 81 101 75 108"/>
+    <path d="M81 78 C90 89 88 98 81 103"/>
+  </g>
+  <!-- Lateral fins follow the wide, flattened mantle, unlike a squid's triangular tail -->
+  <path d="M64 11
+    C52 11 43 16 38 25
+    C32 27 28 32 30 39
+    C24 43 24 50 29 55
+    C25 61 29 68 35 70
+    C36 77 44 81 51 78
+    Q64 86 77 78
+    C84 81 92 77 93 70
+    C99 68 103 61 99 55
+    C104 50 104 43 98 39
+    C100 32 96 27 90 25
+    C85 16 76 11 64 11Z"
+    fill="#39af9e"/>
+  <!-- Distinct broad mantle with tapered posterior -->
+  <path d="M64 12
+    C48 17 39 34 39 52
+    C39 66 47 76 64 80
+    C81 76 89 66 89 52
+    C89 34 80 17 64 12Z"
+    fill="#7ee5cf"/>
+  <!-- Dorsal markings echo the cuttlefish's chromatophore patterns -->
+  <path d="M47 37 Q64 26 81 37 M44 47 Q64 36 84 47 M45 57 Q64 46 83 57" stroke="#298f87" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+  <!-- Head and two lateral eyes -->
+  <path d="M44 66 Q64 59 84 66 L85 80 Q80 91 64 92 Q48 91 43 80Z" fill="#7ee5cf"/>
+  <ellipse cx="46" cy="73.5" rx="8" ry="9" fill="#112d38"/>
+  <ellipse cx="82" cy="73.5" rx="8" ry="9" fill="#112d38"/>
+  <ellipse cx="46" cy="73.5" rx="5" ry="5.6" fill="#ffc86e"/>
+  <ellipse cx="82" cy="73.5" rx="5" ry="5.6" fill="#ffc86e"/>
+  <!-- Cuttlefish W pupils -->
+  <path d="M42.6 73 L44.5 75.3 46 72.8 47.5 75.3 49.4 73 M78.6 73 L80.5 75.3 82 72.8 83.5 75.3 85.4 73" fill="none" stroke="#112d38" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

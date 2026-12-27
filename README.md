@@ -1,5 +1,7 @@
 # CTTL
 
+<img src="assets/brand/cttl-mark-tight.png" width="88" alt="CTTL’s teal cuttlefish mascot">
+
 **(pronounced cuddle) Chrome Tab Transcript Listener**
 
 CTTL is a Chrome extension for recording browser meetings and audio-playing tabs. Start and stop from the toolbar, then download or delete saved meetings from the same popup.
@@ -21,5 +23,7 @@ Video recording requests a fixed 1920 × 1080 output. CTTL targets up to 60 fps 
 Video downloads apply a 75 ms picture delay to compensate for the late audio observed in Chrome’s H.264/AAC recording path. This also applies when downloading an earlier recording from the library. The adjustment is recorded in the YAML and leaves the source capture intact.
 
 Run `npm test` for build and package checks. The [architecture guide](docs/README.md) links the first-release plan and qualification status. Contributors and agents must follow [AGENTS.md](AGENTS.md).
+
+The [artwork library](assets/brand/README.md) has the mascot, editable SVGs, and icon exports.
 
 Local downloads use [Mediabunny](https://github.com/Vanilagy/mediabunny) with its [LAME MP3 encoder extension](https://mediabunny.dev/guide/extensions/mp3-encoder), and [noble-hashes](https://github.com/paulmillr/noble-hashes). The build includes their license notices. [LAME source and license](https://lame.sourceforge.io/license.txt).
