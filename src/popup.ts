@@ -1,4 +1,4 @@
-import { isMeet, MAX_BYTES, type CaptureStatus, type Session } from "./model.js";
+import { isMeet, MAX_BYTES, MAX_VIDEO_BYTES, type CaptureStatus, type Session } from "./model.js";
 
 function element<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -10,6 +10,8 @@ const feedback = element("feedback");
 const search = element<HTMLInputElement>("search");
 const confirm = element<HTMLDialogElement>("confirm");
 const captions = element<HTMLInputElement>("captions");
+const modeField = element<HTMLFieldSetElement>("mode");
+const videoMode = element<HTMLInputElement>("videoMode");
 const recent = element("recent");
 const items = element("items");
 let view = "current";
@@ -58,7 +60,11 @@ function render(): void {
   }
   statusLine.dataset.recording = String(isRecording);
   statusLine.dataset.quiet = String(ready && phase === "idle");
-  element("audioDetail").textContent = "Tab audio only · No microphone input";
+  const video = session ? session.mode === "video" : videoMode.checked;
+  element("audioDetail").textContent = video
+    ? isRecording ? "Tab audio + video · No microphone input" : "Includes visible tab content, such as chat. No microphone input."
+    : "Tab audio only · No microphone input";
+  modeField.disabled = !ready || busy || phase !== "idle";
   element("captionsOption").hidden = !ready || phase !== "idle" || !isMeet(tab?.url);
   const captionStatus = element("captionStatus");
   captionStatus.hidden = !session || session.captions === "disabled";
@@ -70,6 +76,7 @@ function render(): void {
 
   const latest = recordings.find((row) => row.id === offeredRecording);
   recent.hidden = !latest || phase !== "idle";
+  modeField.hidden = !ready || phase !== "idle" || !recent.hidden;
   record.classList.toggle("primary", recent.hidden);
   record.classList.toggle("secondary-action", !recent.hidden);
   if (!recent.hidden) {
@@ -94,8 +101,13 @@ function render(): void {
 function renderLibrary(): void {
   const query = search.value.trim().toLocaleLowerCase();
   const recordings = state.recordings;
-  const bytes = recordings.reduce((total, row) => total + row.bytes, state.session?.bytes ?? 0);
-  element("storage").textContent = `${(bytes / 1024 / 1024).toFixed(1)} MB of ${MAX_BYTES / 1024 / 1024} MB used`;
+  const stored = state.session ? [...recordings, state.session] : recordings;
+  const videoBytes = stored.filter((row) => row.mode === "video").reduce((total, row) => total + row.bytes, 0);
+  const audioBytes = stored.filter((row) => row.mode !== "video").reduce((total, row) => total + row.bytes, 0);
+  const mib = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
+  element("storage").textContent = videoBytes
+    ? `Audio ${mib(audioBytes)} / ${mib(MAX_BYTES)} MiB · Video ${mib(videoBytes)} / ${mib(MAX_VIDEO_BYTES)} MiB`
+    : `${mib(audioBytes)} MiB of ${mib(MAX_BYTES)} MiB used for audio`;
   const matches = recordings.filter((row) => row.title.toLocaleLowerCase().includes(query));
   const empty = element("empty");
   empty.hidden = !!matches.length;
@@ -111,7 +123,7 @@ function renderLibrary(): void {
     const details = document.createElement("p");
     details.className = "secondary";
     const day = new Date(row.startedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-    details.textContent = `${day} · ${duration(row.mediaEndMs)}${row.state === "interrupted" ? " · Interrupted" : ""}`;
+    details.textContent = `${day} · ${duration(row.mediaEndMs)}${row.mode === "video" ? " · Video" : ""}${row.state === "interrupted" ? " · Interrupted" : ""}`;
     const actions = document.createElement("div");
     actions.className = "actions";
     const download = document.createElement("button");
@@ -199,6 +211,9 @@ async function downloadMeeting(row: Session): Promise<void> {
 record.onclick = () => {
   if (!recent.hidden) {
     offeredRecording = undefined;
+    videoMode.checked = false;
+    const audioMode = modeField.querySelector<HTMLInputElement>('input[value="audio"]');
+    if (audioMode) audioMode.checked = true;
     render();
     record.focus();
     return;
@@ -213,7 +228,7 @@ record.onclick = () => {
       offeredRecording = undefined;
       state.phase = "starting";
       render();
-      await request("start", { tabId: tab?.id, captions: captions.checked });
+      await request("start", { tabId: tab?.id, captions: captions.checked, mode: videoMode.checked ? "video" : "audio" });
       captions.checked = false;
       offeredRecording = undefined;
     }
@@ -231,6 +246,7 @@ confirm.addEventListener("close", () => {
 element("currentView").onclick = () => setView("current");
 element("libraryView").onclick = () => setView("library");
 search.oninput = () => renderLibrary();
+modeField.onchange = () => render();
 
 void chrome.tabs.query({ active: true, currentWindow: true }).then(async ([activeTab]) => {
   tab = activeTab;

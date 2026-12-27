@@ -2,7 +2,7 @@
 
 Status: proposed documentation, not an executable schema or compatibility promise.
 
-The v0.0.1 implementation uses a narrower [download contract](../releases/v0.0.1-package.md). The broader contract below describes future capabilities and evidence requirements.
+The implemented downloads use narrower contracts for [v0.0.1](../releases/v0.0.1-package.md) and [v0.0.2](../releases/v0.0.2-package.md). The broader contract below describes future capabilities and evidence requirements.
 
 ## Session manifest
 

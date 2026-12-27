@@ -1,5 +1,6 @@
 // Run with CTTL_CHROME and an empty CTTL_TEST_ROOT on the tank01 scratch volume.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -13,21 +14,38 @@ const profile = resolve(root, "profile");
 const downloads = resolve(root, "downloads");
 await mkdir(downloads, { recursive: true });
 const delay = (ms) => new Promise((done) => setTimeout(done, ms));
-const server = createServer((_request, response) => {
+const server = createServer((request, response) => {
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  if (request.url === "/other-tab") {
+    response.end('<!doctype html><title>Different document</title><body style="background:#f00"></body>');
+    return;
+  }
   response.end(`<!doctype html><title>Synthetic webinar</title>
     <button onclick="const a=new AudioContext();const o=a.createOscillator();const g=a.createGain();
-    g.gain.value=0.04;o.connect(g).connect(a.destination);o.start();window.signal=a">Play test signal</button>`);
+    g.gain.value=0.04;o.connect(g).connect(a.destination);o.start();window.signal=a">Play test signal</button>
+    <canvas width="640" height="360"></canvas>
+    <script>
+    const canvas = document.querySelector("canvas");
+    const context = canvas.getContext("2d");
+    function frame(t) {
+      context.fillStyle = "#123467";
+      context.fillRect(0, 0, 640, 360);
+      context.fillStyle = "#fddb43";
+      context.fillRect((t / 5) % 560, 120, 80, 80);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    </script>`);
 });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const sample = `http://127.0.0.1:${server.address().port}/`;
 
-function browser() {
+function browser(profilePath = profile) {
   const child = spawn(executable, [
     "--remote-debugging-pipe", "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check",
     "--disable-background-networking", "--disable-sync", "--disable-component-update",
-    `--user-data-dir=${profile}`, "about:blank",
+    `--user-data-dir=${profilePath}`, "about:blank",
   ], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
   const exit = once(child, "exit");
   const commands = new Map();
@@ -84,14 +102,15 @@ async function evaluate(instance, sessionId, expression) {
   return reply.result.value;
 }
 
-async function setup(instance, existingId) {
+async function setup(instance, existingId, loadExtension = true) {
   await instance.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
-  const { id } = await instance.send("Extensions.loadUnpacked", { path: resolve("dist") });
+  const { id } = loadExtension ? await instance.send("Extensions.loadUnpacked", { path: resolve("dist") }) : { id: existingId };
   if (existingId) assert.equal(id, existingId, "Chrome must reuse the extension origin after restart");
-  const { targetId } = await instance.send("Target.createTarget", { url: sample });
+  const url = sample + Math.random().toString(16).slice(2);
+  const { targetId } = await instance.send("Target.createTarget", { url });
   const page = await attach(instance, targetId);
   const tabs = (await instance.send("Target.getTargets", { filter: [{ type: "tab" }] })).targetInfos;
-  const matchingTab = tabs.find((target) => target.url === sample);
+  const matchingTab = tabs.find((target) => target.url === url);
   assert(matchingTab, JSON.stringify(tabs));
   await until("Synthetic audio tab did not load", () => evaluate(instance, page, "!!document.querySelector('button')"));
   await evaluate(instance, page, "document.querySelector('button').click()");
@@ -118,7 +137,10 @@ async function download(instance, sessionId, expression) {
   await evaluate(instance, sessionId, expression);
   return until("The ZIP did not download", async () => {
     const file = (await readdir(downloads)).find((name) => name.endsWith(".zip") && !earlier.includes(name));
-    return file && resolve(downloads, file);
+    if (file) return resolve(downloads, file);
+    const feedback = await evaluate(instance, sessionId, "document.querySelector('#feedback')?.textContent").catch(() => "");
+    if (feedback && !feedback.startsWith("Preparing") && !feedback.startsWith("Download started")) throw new Error(feedback);
+    return false;
   });
 }
 
@@ -167,27 +189,66 @@ async function syntheticMeet(instance, extensionId) {
   assert.match(yaml, /text: "Revised caption"/);
   assert.match(yaml, /coverage: unavailable/);
   assert.equal(new Set([...yaml.matchAll(/observation_id: "([^"]+)"/g)].map((match) => match[1])).size, 1);
+  await instance.send("Target.closeTarget", { targetId: control.targetId }).catch(() => undefined);
   console.log("Synthetic Meet caption consent, revisions and coverage loss passed with audio continuing.");
 }
 
-function checkBundle(file, minimumSeconds, interrupted) {
+function checkBundle(file, minimumSeconds, interrupted, video = false) {
   execFileSync("unzip", ["-t", file]);
-  const audio = execFileSync("unzip", ["-p", file, "audio.webm"]);
+  const name = video ? "video.mp4" : "audio.mp3";
+  const media = execFileSync("unzip", ["-p", file, name], { maxBuffer: 24 * 1024 * 1024 });
   const sidecar = execFileSync("unzip", ["-p", file, "meeting.yaml"], { encoding: "utf8" });
   assert.match(sidecar, interrupted ? /state: interrupted/ : /state: saved/);
   assert.match(sidecar, /source: mixed_tab_audio/);
+  assert.match(sidecar, /media_clock: exported_container_presentation_timestamps/);
+  assert(sidecar.includes(`sha256: ${createHash("sha256").update(media).digest("hex")}`));
+  const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", "pipe:0"],
+    { input: media, encoding: "utf8" }));
+  const tracks = probe.streams.map(({ codec_name }) => codec_name).sort();
+  assert.deepEqual(tracks, video ? ["aac", "h264"] : ["mp3"]);
+  if (video) {
+    const picture = probe.streams.find((track) => track.codec_type === "video");
+    assert(picture.width <= 1280 && picture.height <= 720);
+    assert.match(sidecar, /source: rendered_tab_video/);
+    assert.match(sidecar, /first_pts_ms: [0-9-]+/);
+  }
   const decoding = spawnSync("ffmpeg", ["-hide_banner", "-i", "pipe:0", "-af", "volumedetect", "-f", "null", "-"], {
-    input: audio, stdio: ["pipe", "ignore", "pipe"], encoding: "utf8", maxBuffer: 4 * 1024 * 1024,
+    input: media, stdio: ["pipe", "ignore", "pipe"], encoding: "utf8", maxBuffer: 4 * 1024 * 1024,
   });
-  // Check decoded duration independently of the container's duration header.
   assert.equal(decoding.status, 0, decoding.stderr);
   const matches = [...decoding.stderr.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)];
   const last = matches.at(-1);
-  assert(last && Number(last[1]) * 3600 + Number(last[2]) * 60 + Number(last[3]) >= minimumSeconds);
+  assert(last && Number(last[1]) * 3600 + Number(last[2]) * 60 + Number(last[3]) >= minimumSeconds, decoding.stderr);
   const volume = decoding.stderr.match(/mean_volume: (-?\d+(?:\.\d+)?) dB/);
   assert(volume && Number(volume[1]) > -60, decoding.stderr);
-  const timing = Number(sidecar.match(/approximate_committed_end_ms: (\d+)/)?.[1]);
-  assert(timing >= minimumSeconds * 1000);
+}
+
+async function videoCapture(instance, testTab) {
+  let control = await popup(instance, testTab.id, testTab.targetId, testTab.tabTargetId);
+  const worker = await until("CTTL worker did not start", async () => {
+    const { targetInfos } = await instance.send("Target.getTargets");
+    return targetInfos.find((target) => target.url === `chrome-extension://${testTab.id}/worker.js`);
+  });
+  const workerSession = await attach(instance, worker.targetId);
+  await evaluate(instance, control.sessionId, "document.querySelector('#videoMode').click()");
+  await evaluate(instance, control.sessionId, "document.querySelector('#record').click()").catch((error) => {
+    if (!error.message.includes("Session with given id not found")) throw error;
+  });
+  try {
+    await until("Tab video did not start", () => evaluate(instance, workerSession, "chrome.action.getBadgeText({}).then(text => text === 'REC')"));
+  } catch (error) {
+    const feedback = await evaluate(instance, control.sessionId, "document.querySelector('#feedback')?.textContent").catch(() => undefined);
+    const status = await evaluate(instance, workerSession,
+      'chrome.runtime.sendMessage({target: "recorder", kind:"status"}).catch(error => ({error:error.message}))');
+    throw new Error(`${error.message}. Popup: ${feedback}. Recorder: ${JSON.stringify(status)}`);
+  }
+  let locked = await evaluate(instance, control.sessionId, "document.querySelector('#mode').disabled && document.querySelector('#mode').hidden").catch(() => null);
+  if (locked === null) {
+    control = await popup(instance, testTab.id, testTab.targetId, testTab.tabTargetId);
+    locked = await evaluate(instance, control.sessionId, "document.querySelector('#mode').disabled && document.querySelector('#mode').hidden");
+  }
+  assert(locked);
+  return control;
 }
 
 let running;
@@ -231,6 +292,62 @@ try {
   await until("Deleted session still appears", () => evaluate(running, control.sessionId, "document.querySelectorAll('#items li').length === 1"));
   console.log("Browser crash recovery, interrupted bundle and library deletion passed.");
   await syntheticMeet(running, again.id);
+
+  running.child.kill("SIGTERM");
+  await running.exit;
+  const videoProfile = resolve(root, "profile-video");
+  running = browser(videoProfile);
+  const videoTab = await setup(running);
+  control = await videoCapture(running, videoTab);
+  console.log("Video capture started.");
+  await delay(5_200);
+  await evaluate(running, control.sessionId, "document.querySelector('#record').click()");
+  await until("Video recording did not save", () => evaluate(running, control.sessionId, "!document.querySelector('#recent').hidden"));
+  const video = await download(running, control.sessionId, "document.querySelector('#recentDownload').click()");
+  checkBundle(video, 4, false, true);
+  console.log("Normal video ZIP passed.");
+  await delay(600);
+
+  await running.send("Target.closeTarget", { targetId: control.targetId }).catch(() => undefined);
+  control = await videoCapture(running, videoTab);
+  await delay(7_200);
+  running.child.kill("SIGKILL");
+  await running.exit;
+
+  running = browser(videoProfile);
+  const afterVideo = await setup(running, videoTab.id);
+  control = await popup(running, afterVideo.id, afterVideo.targetId, afterVideo.tabTargetId);
+  await evaluate(running, control.sessionId, "document.querySelector('#libraryView').click()");
+  await until("Interrupted video was not recovered", () => evaluate(running, control.sessionId,
+    "document.querySelector('#items li')?.textContent.includes('Video · Interrupted')"));
+  const recoveredVideo = await download(running, control.sessionId, "document.querySelector('#items button').click()");
+  checkBundle(recoveredVideo, 2, true, true);
+  console.log("Video mode locked before capture and produced playable H.264/AAC MP4 after stop and crash.");
+
+  await running.send("Target.closeTarget", { targetId: control.targetId }).catch(() => undefined);
+  await delay(600);
+  const other = (await running.send("Target.createTarget", { url: `${sample}other-tab`, background: true })).targetId;
+  control = await videoCapture(running, afterVideo);
+  await delay(2_200);
+  await running.send("Target.activateTarget", { targetId: other });
+  await delay(2_200);
+  await running.send("Page.navigate", { url: `${sample}other-tab` }, afterVideo.page);
+  await delay(500);
+  control = await popup(running, afterVideo.id, afterVideo.targetId, afterVideo.tabTargetId);
+  await evaluate(running, control.sessionId, "document.querySelector('#libraryView').click()");
+  await until("Tab navigation did not stop recording", () => evaluate(running, control.sessionId,
+    "document.querySelector('#items li')?.textContent.includes('The recorded tab navigated.')"));
+  const navigated = await download(running, control.sessionId, "document.querySelector('#items button').click()");
+  checkBundle(navigated, 2, true, true);
+  const bytes = execFileSync("unzip", ["-p", navigated, "video.mp4"]);
+  const pixels = execFileSync("ffmpeg", [
+    "-v", "error", "-i", "pipe:0", "-an", "-vf", "crop=2:2:20:20,scale=1:1,format=rgb24", "-f", "rawvideo", "pipe:1",
+  ], { input: bytes });
+  assert(pixels.length >= 3);
+  for (let pixel = 0; pixel < pixels.length; pixel += 3) {
+    assert(pixels[pixel] < 160, "Video included the red page from another tab or after navigation");
+  }
+  console.log("Tab switch kept the selected source and navigation stopped capture without including the red page.");
 } finally {
   server.close();
   if (running && running.child.exitCode === null && running.child.signalCode === null) {

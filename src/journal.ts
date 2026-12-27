@@ -1,4 +1,4 @@
-import { MAX_BYTES, MAX_CAPTIONS, type Chunk, type Evidence, type Session } from "./model.js";
+import { MAX_BYTES, MAX_CAPTIONS, MAX_VIDEO_BYTES, type Chunk, type Evidence, type Session } from "./model.js";
 
 const NAME = "cttl";
 let opening: Promise<IDBDatabase> | undefined;
@@ -78,10 +78,14 @@ export async function commitChunk(chunk: Chunk): Promise<void> {
       throw new Error("The recording has already ended or its audio is out of order.");
     }
     const rows: Session[] = await result(store.getAll());
-    if (rows.reduce((total, item) => total + item.bytes, chunk.audio.size) > MAX_BYTES) {
+    const mode = row.mode ?? "audio";
+    const limit = mode === "video" ? MAX_VIDEO_BYTES : MAX_BYTES;
+    const used = rows.filter((item) => (item.mode ?? "audio") === mode).reduce((total, item) => total + item.bytes, 0);
+    if (used + chunk.audio.size > limit) {
       throw new Error("Recording storage is full. Download and delete older recordings to make room.");
     }
     await result(tx.objectStore("chunks").add({ ...chunk, sha256 }));
+    row.captureOriginUtcMs ??= chunk.captureOriginUtcMs;
     row.chunks++;
     row.bytes += chunk.audio.size;
     row.mediaEndMs = chunk.endMs;

@@ -10,8 +10,10 @@ A Groktopus product. Capture first: audio and contextual evidence, not a transcr
 
 1. Use Node.js 22 or newer. Run `npm ci --ignore-scripts` and `npm run build` from the checkout.
 2. In desktop Chrome, open `chrome://extensions`, turn on Developer mode, and load the `dist` folder as an unpacked extension. Pin CTTL to the toolbar.
-3. On the meeting tab, open CTTL and select **Start recording**. The toolbar shows **REC** while recording. Return to the popup to stop or open **Recordings**.
+3. On the meeting tab, open CTTL, choose **Audio only** or **Audio + video**, then select **Start recording**. The toolbar shows **REC** while recording. The mode stays fixed until you stop. Return to the popup to stop or open **Recordings**.
 
-Recordings stay in this Chrome profile. **Download meeting** saves a ZIP with `audio.webm` and `meeting.yaml`. Tab audio is captured as heard from the page. Direct microphone input is unavailable. On Google Meet, the optional caption adapter attempts to capture displayed captions when enabled. Caption markup can change, and live Meet compatibility still needs qualification. Make sure you have permission to record before starting. Download anything you want to keep before removing the extension or clearing the profile.
+Recordings stay in this Chrome profile. **Download meeting** saves a ZIP with `audio.mp3` for audio-only recordings or `video.mp4` for audio plus video, alongside `meeting.yaml`. Existing audio recordings can also be downloaded as MP3. Tab capture includes the sound and, if selected, the picture rendered by the tab. Direct microphone input is unavailable. On Google Meet, the optional caption adapter attempts to capture displayed captions when enabled. Caption markup can change, and live Meet compatibility still needs qualification. Make sure you have permission to record before starting. Download anything you want to keep before removing the extension or clearing the profile.
 
 Run `npm test` for build and package checks. The [architecture guide](docs/README.md) links the first-release plan and qualification status. Contributors and agents must follow [AGENTS.md](AGENTS.md).
+
+Local downloads use [Mediabunny](https://github.com/Vanilagy/mediabunny) with its [LAME MP3 encoder extension](https://mediabunny.dev/guide/extensions/mp3-encoder), and [noble-hashes](https://github.com/paulmillr/noble-hashes). The build includes their license notices. [LAME source and license](https://lame.sourceforge.io/license.txt).

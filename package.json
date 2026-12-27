@@ -1,14 +1,20 @@
 {
   "name": "cttl",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc && cp -R extension/. dist/",
+    "build": "tsc && node scripts/build-encoder.mjs && cp -R extension/. dist/",
     "test": "npm run build && node --test 'test/*.test.mjs'"
   },
   "devDependencies": {
     "@types/chrome": "0.1.32",
+    "esbuild": "0.28.2",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@mediabunny/mp3-encoder": "1.66.8",
+    "@noble/hashes": "2.0.1",
+    "mediabunny": "1.66.8"
   }
 }

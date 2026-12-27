@@ -1,8 +1,16 @@
 export const CHUNK_MS = 1_000;
 export const MAX_BYTES = 256 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+export const MAX_VIDEO_DURATION_MS = 90 * 60 * 1000;
 export const MAX_DURATION_MS = 4 * 60 * 60 * 1000;
 export const MAX_CAPTIONS = 6_000;
 export const MAX_CAPTION_LENGTH = 1_000;
+
+export type RecordingMode = "audio" | "video";
+
+export function isRecordingMode(value: unknown): value is RecordingMode {
+  return value === "audio" || value === "video";
+}
 
 export type Coverage = "disabled" | "waiting" | "observed" | "unavailable";
 
@@ -13,6 +21,8 @@ export interface Session {
   startedAt: number;
   endedAt?: number;
   recoveredAt?: number;
+  mode?: RecordingMode;
+  captureOriginUtcMs?: number;
   mediaStartMs: number;
   mediaEndMs: number;
   state: "recording" | "saved" | "interrupted";
@@ -27,6 +37,7 @@ export interface Session {
 export interface Chunk {
   sessionId: string;
   sequence: number;
+  captureOriginUtcMs?: number;
   startMs: number;
   endMs: number;
   audio: Blob;

@@ -1,5 +1,5 @@
 import { deleteSession, finish, sessions } from "./journal.js";
-import { isMeet, MAX_CAPTION_LENGTH, type CaptureStatus, type Coverage, type Evidence } from "./model.js";
+import { isMeet, isRecordingMode, MAX_CAPTION_LENGTH, type CaptureStatus, type Coverage, type Evidence } from "./model.js";
 
 const offscreenUrl = chrome.runtime.getURL("offscreen.html");
 const popupUrl = chrome.runtime.getURL("popup.html");
@@ -51,7 +51,8 @@ async function refresh(): Promise<CaptureStatus> {
   const on = current.phase === "recording";
   await chrome.action.setBadgeText({ text: on ? "REC" : "" });
   if (on) await chrome.action.setBadgeBackgroundColor({ color: "#a71930" });
-  await chrome.action.setTitle({ title: on ? "CTTL — Recording tab audio" : "CTTL" });
+  const recordingTitle = current.session?.mode === "video" ? "Recording tab audio and video" : "Recording tab audio";
+  await chrome.action.setTitle({ title: on ? `CTTL — ${recordingTitle}` : "CTTL" });
   if (current.session) {
     current.session = rows.find((row) => row.id === current.session?.id) ?? current.session;
   }
@@ -70,6 +71,8 @@ async function action(message: Record<string, unknown>): Promise<unknown> {
       return { ...status, recordings: (await sessions()).filter((row) => row.state !== "recording") };
     }
     case "start": {
+      const mode = message.mode;
+      if (!isRecordingMode(mode)) throw new Error("Choose a recording mode before starting.");
       if ((await refresh()).phase !== "idle") throw new Error("Stop the current recording first.");
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (typeof tab?.id !== "number" || tab.id !== message.tabId) throw new Error("Open CTTL on the tab you want to record.");
@@ -77,7 +80,7 @@ async function action(message: Record<string, unknown>): Promise<unknown> {
       await initializeRecorder();
       const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
       const title = (tab.title?.trim() || "Tab recording").slice(0, 200);
-      const session = await recorder<CaptureStatus["session"]>("start", { streamId, tabId: tab.id, title, captions });
+      const session = await recorder<CaptureStatus["session"]>("start", { streamId, tabId: tab.id, title, captions, mode });
       overflowSession = undefined;
       lastCaptionBatch = 0;
       if (captions && session) {
@@ -131,12 +134,14 @@ async function stopCaptions(tabId: number): Promise<void> {
   await chrome.tabs.sendMessage(tabId, { kind: "cttl-stop-captions" }, { frameId: 0 }).catch(() => undefined);
 }
 
-async function endTab(tabId: number, reason: string): Promise<void> {
+async function endTab(tabId: number, reason: string, navigation = false): Promise<void> {
   if (!(await recorderExists())) return;
   const current = await recorder<CaptureStatus>("status");
   if (current.session?.tabId === tabId && current.phase === "recording") {
-    await stopCaptions(tabId);
-    await recorder("stop", { reason });
+    await Promise.all([
+      recorder("stop", { reason, discardTail: navigation && current.session.mode === "video" }),
+      stopCaptions(tabId),
+    ]);
     await refresh();
   }
 }
@@ -197,7 +202,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 chrome.tabs.onUpdated.addListener((tabId, change) => {
   if (change.status === "loading" || change.url) {
-    void serialize(() => endTab(tabId, "The recorded tab navigated.")).catch(() => undefined);
+    void serialize(() => endTab(tabId, "The recorded tab navigated.", true)).catch(() => undefined);
   }
 });
 chrome.downloads.onChanged.addListener((change) => {
